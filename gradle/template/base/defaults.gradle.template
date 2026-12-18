@@ -208,8 +208,12 @@ setCommonGradleProperty("projectIndividualCheckstyleConfiguration", false)
 
 /***************************************************************************************
  * quarkus plugin version
+ * defaultQuarkusPluginVersion is the minimum for all projects of the organization: older
+ * projects are updated, or migrated if it is on a newer line (bin/quarkus-migration).
+ * Don't set quarkusPluginVersion here: it would apply to all existing projects as well,
+ * not only to new ones, without migration and different from their gradle.properties.
  ***************************************************************************************/
-//setCommonGradleProperty("defaultQuarkusPluginVersion", '3.1.3.Final')
+//setCommonGradleProperty("defaultQuarkusPluginVersion", '3.20.6.2')
 //setCommonGradleProperty("quarkusPluginVersion", "${defaultQuarkusPluginVersion}")
 //setCommonGradleProperty("quarkusReleaseUpdateVersion", true)
 

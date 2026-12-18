@@ -73,25 +73,38 @@ project.ext.set("useJUnit", false)
 
 
 /***************************************************************************************
- * Returns the folder of the quarkus migration (bin/quarkus-migration of the
- * common-gradle-build), or null if it is not available
+ * Returns the folder of the quarkus migration (bin/quarkus-migration next to the gradle
+ * folder of the common-gradle-build in use), or null if it is not available. The
+ * commonGradleBuildUrl is the gradle folder of the downloaded common-gradle-build
+ * (<commonGradleBuildCache>/<version>/gradle), a file: url of a checkout (local
+ * development) or a remote url (no local copy, no migration). Not commonGradleBuildHome:
+ * that is the organization config.
  ***************************************************************************************/
 ext.quarkusMigrationHome = { ->
-	def candidates = []
-	if (project.hasProperty('commonGradleBuildHome') && project.getProperty('commonGradleBuildHome') != null) {
-		candidates.add("" + project.getProperty('commonGradleBuildHome') + "/bin/quarkus-migration")
+	if (!project.hasProperty('commonGradleBuildUrl') || project.getProperty('commonGradleBuildUrl') == null) {
+		return null
 	}
 
-	// local development: the commonGradleBuildUrl points to the gradle folder of a checkout
-	if (project.hasProperty('commonGradleBuildUrl') && ("" + project.getProperty('commonGradleBuildUrl')).startsWith("file:")) {
-		try {
-			candidates.add(new File(new URI(("" + project.getProperty('commonGradleBuildUrl')).replace(' ', '%20'))).getParent() + "/bin/quarkus-migration")
-		} catch (Exception e) {
-			logInfo("Could not resolve the quarkus migration from " + project.getProperty('commonGradleBuildUrl') + ": " + e.getMessage())
+	def gradleFolder = null
+	def url = ("" + project.getProperty('commonGradleBuildUrl')).trim()
+	try {
+		if (url.startsWith("file:")) {
+			// file:/C:/x, file://C:/x (Windows) and file:///home/x, file:/home/x
+			def path = url.substring(5).replace("%20", " ")
+			path = path.replaceFirst(/^\/+(?=[a-zA-Z]:)/, "").replaceFirst(/^\/{2,}/, "/")
+			gradleFolder = new File(path)
+		} else if (!(url ==~ /^[a-zA-Z][a-zA-Z0-9+.-]+:\/\/.*/)) {
+			gradleFolder = new File(url)
 		}
+	} catch (Exception e) {
+		logInfo("Could not resolve the quarkus migration from " + url + ": " + e.getMessage())
 	}
 
-	return candidates.find { new File(it, "QuarkusMigrationLauncher.java").canRead() }
+	if (gradleFolder == null || gradleFolder.getParentFile() == null) {
+		return null
+	}
+	def migrationHome = gradleFolder.getParentFile().getPath().replace('\\', '/') + "/bin/quarkus-migration"
+	return new File(migrationHome, "QuarkusMigrationLauncher.java").canRead() ? migrationHome : null
 }
 
 
@@ -253,18 +266,25 @@ ext.validateQuarkusVersion = { ->
 
 				// a new quarkus line with a migration (e.g. 3.20 -> 3.40): the migration rewrites the project;
 				// older than 3.x keeps the update below (javax -> jakarta)
-				def migrationLines = []
+				def migrationHandled = false
 				if (currentVersion.compareTo(minDefaultVersion) < 0 && currentVersion.getMajorNumber() >= 3) {
 					def migrationHome = quarkusMigrationHome()
-					migrationLines = quarkusMigrationLines(migrationHome, currentVersion, minDefaultVersion)
+					def migrationLines = quarkusMigrationLines(migrationHome, currentVersion, minDefaultVersion)
+					def newLine = currentVersion.getMajorNumber() != minDefaultVersion.getMajorNumber() || currentVersion.getMinorNumber() != minDefaultVersion.getMinorNumber()
 					if (!migrationLines.isEmpty()) {
+						migrationHandled = true
 						printQuarkusVersion = false
 						logInfo("Quarkus migration " + migrationLines + " from " + migrationHome + ".")
 						migrateQuarkusVersion(migrationHome)
+					} else if (newLine && migrationHome == null) {
+						// never raise to a new line without its migration
+						migrationHandled = true
+						printQuarkusVersion = false
+						printWarn("" + colorize(WARN_LEVEL, "Quarkus") + " version " + colorize(HIGHLITE_LEVEL, quarkusPluginVersion) + " has to be migrated to " + colorize(HIGHLITE_LEVEL, defaultQuarkusPluginVersion) + ": the migration (bin/quarkus-migration) is not available in the common-gradle-build in use (" + commonGradleBuildUrl + ").")
 					}
 				}
 
-				if (!migrationLines.isEmpty()) {
+				if (migrationHandled) {
 					// done by the migration
 				} else if (currentVersion.compareTo(minDefaultVersion) < 0) {
 					printQuarkusVersion = false

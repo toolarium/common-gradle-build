@@ -29,7 +29,7 @@ The build starts the migration itself, the same way it updates the Quarkus versi
 | Release build | No migration: a warning |
 | Older than 3.x | The update of 2.x → 3.x as before (`javax` → `jakarta`) |
 
-The migration needs Gradle running on Java 17 or newer and takes the Java of the build. A migration line is rolled out by raising `defaultQuarkusPluginVersion` (e.g. to `3.40.2.1`); new projects get this version as well. Delete `quarkus-migration.md` after the review.
+The migration needs Gradle running on Java 17 or newer and takes the Java of the build. A migration line is rolled out by raising `defaultQuarkusPluginVersion` (e.g. to `3.40.2.1`). New projects start on `quarkusPluginVersion` (today `3.40.2.1`), independent of it: existing services stay on their line until `defaultQuarkusPluginVersion` is raised. Delete `quarkus-migration.md` after the review.
 
 ## Dry Run by Hand
 

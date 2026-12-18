@@ -571,11 +571,12 @@ setCommonGradleDefaultPropertyIfNull("servicePropertiesName", "toolarium-service
 /***************************************************************************************
  * quarkus plugin defaults
  ***************************************************************************************/
-// the quarkusPluginVersion is used for setup new projects where defaultQuarkusPluginVersion 
-// controls the used version and force for update.x
+// the quarkusPluginVersion is used for setup new projects where defaultQuarkusPluginVersion
+// controls the used version and force for update.x: existing projects below it are updated, or
+// migrated if it is on a newer line (bin/quarkus-migration); new projects start on quarkusPluginVersion
 setCommonGradleDefaultPropertyIfNull("defaultQuarkusPluginVersion", '3.20.6.2')
-//setCommonGradleDefaultPropertyIfNull("quarkusPluginVersion", '3.6.9')
-setCommonGradleDefaultPropertyIfNull("quarkusPluginVersion", "${defaultQuarkusPluginVersion}")
+//setCommonGradleDefaultPropertyIfNull("quarkusPluginVersion", "${defaultQuarkusPluginVersion}")
+setCommonGradleDefaultPropertyIfNull("quarkusPluginVersion", '3.40.2.1')
 setCommonGradleDefaultPropertyIfNull("quarkusReleaseUpdateVersion", true)
 setCommonGradleDefaultPropertyIfNull("quarkusPlatformArtifactId", 'quarkus-universe-bom')
 setCommonGradleDefaultPropertyIfNull("quarkusPlatformGroupId", 'io.quarkus')

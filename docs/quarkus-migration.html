@@ -114,7 +114,7 @@
 </tbody>
 </table>
 
-<p>The migration needs Gradle running on Java 17 or newer and takes the Java of the build. A migration line is rolled out by raising <code>defaultQuarkusPluginVersion</code> (e.g. to <code>3.40.2.1</code>); new projects get this version as well. Delete <code>quarkus-migration.md</code> after the review.</p>
+<p>The migration needs Gradle running on Java 17 or newer and takes the Java of the build. A migration line is rolled out by raising <code>defaultQuarkusPluginVersion</code> (e.g. to <code>3.40.2.1</code>). New projects start on <code>quarkusPluginVersion</code> (today <code>3.40.2.1</code>), independent of it: existing services stay on their line until <code>defaultQuarkusPluginVersion</code> is raised. Delete <code>quarkus-migration.md</code> after the review.</p>
 
 <h2>Dry Run by Hand</h2>
 

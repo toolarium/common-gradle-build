@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [v1.7.0] - 2026-12-18
 ### Changed
+- New Quarkus projects start on Quarkus `3.40.2.1` (`quarkusPluginVersion`); existing services stay on their version, the minimum for updates remains `3.20.6.2` (`defaultQuarkusPluginVersion`).
 - Default sonarqube plugin version updated to `7.4.0.8496`.
 - Default asciidoctor plugin version auto-selects `4.0.2` on Gradle 9+ (remains `3.3.2` on Gradle 7/8).
 - Default owasp dependency-check plugin version auto-selects `13.0.0` on Gradle 9+ (remains `12.2.2` on Gradle 7/8).
