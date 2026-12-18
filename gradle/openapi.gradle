@@ -419,10 +419,12 @@ if (!project.getProperty('IS_NEW')) {
  * Prepare meta-inf
  ***************************************************************************************/
 createMeateInfFiles {
+	def metaInfDir = project.file("$commonGradleResourcebundleOutputPath/META-INF/")
+	def beansXmlFile = project.file("$commonGradleResourcebundleOutputPath/META-INF/beans.xml")
 	doLast {
 		// create empty beans.xml in META-INF
-		if (project.file("$commonGradleResourcebundleOutputPath/META-INF/").exists()) {
-			project.file("$commonGradleResourcebundleOutputPath/META-INF/beans.xml").createNewFile()
+		if (metaInfDir.exists()) {
+			beansXmlFile.createNewFile()
 		}
 	}
 }
@@ -432,8 +434,15 @@ createMeateInfFiles {
  * project java validation
  ***************************************************************************************/
 projectValidation {   
+	def oaHasNamePattern = project.hasProperty('projectNameTypeRegularExpressionPattern') && !project.getProperty('projectNameTypeRegularExpressionPattern').toString().trim().isEmpty()
+	def oaIsNewSrcFolder = project.hasProperty('IS_NEW_SRC_FOLDER') && project.getProperty('IS_NEW_SRC_FOLDER')
+	def oaHasSampleInput = project.hasProperty('sampleInputSourceFileName') && !project.getProperty('sampleInputSourceFileName').toString().trim().isEmpty()
+	def oaSampleInputName = ""
+	if (oaHasSampleInput) {
+		oaSampleInputName = project.getProperty('sampleInputSourceFileName')
+	}
 	doFirst {
-		if (project.hasProperty('projectNameTypeRegularExpressionPattern') && !project.getProperty('projectNameTypeRegularExpressionPattern').toString().trim().isEmpty()) {
+		if (oaHasNamePattern) {
 			if (!(rootProject.name ==~ projectNameTypeRegularExpressionPattern)) {
 				addError("Project name " + rootProject.name + " don't follow project type rule ($projectNameTypeRegularExpressionPattern)!")
 			}
@@ -442,13 +451,13 @@ projectValidation {
 	
 	doLast {
 		
-		if (project.hasProperty('IS_NEW_SRC_FOLDER') && project.getProperty('IS_NEW_SRC_FOLDER')) {
+		if (oaIsNewSrcFolder) {
             logInfo("Create a sample service...")
 			def openapiTemplate = 'openapi-sample.yaml.template'
-			
+
 			def apiName = 'openapi-sample'
-			if (project.hasProperty('sampleInputSourceFileName') && !project.getProperty('sampleInputSourceFileName').toString().trim().isEmpty()) {
-				apiName = project.getProperty('sampleInputSourceFileName')
+			if (oaHasSampleInput) {
+				apiName = oaSampleInputName
 			}
 
 			setCommonGradleProperty("fileName", "${apiName}.yaml".toString())

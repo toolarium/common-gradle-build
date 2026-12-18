@@ -1,0 +1,31 @@
+plugins {
+    id 'io.quarkus'
+}
+
+dependencies {
+    implementation "io.quarkus:quarkus-rest-jackson"
+    implementation "io.quarkus:quarkus-hibernate-orm"
+    implementation "io.quarkus:quarkus-jdbc-postgresql"
+    implementation "io.quarkus:quarkus-opentelemetry"
+    implementation "io.quarkus:quarkus-micrometer-registry-prometheus"
+    implementation "io.quarkus:quarkus-smallrye-fault-tolerance"
+    implementation "io.quarkus:quarkus-webjars-locator"
+    implementation "com.fasterxml.jackson.core:jackson-databind"
+    implementation "com.fasterxml.jackson.core:jackson-annotations"
+    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr310"
+    implementation "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml"
+    implementation "com.example.platform:example-client:${exampleClientVersion}"
+    implementation "io.quarkus:quarkus-grpc"
+    implementation "io.quarkus:quarkus-avro"
+    implementation "io.quarkus:quarkus-keycloak-authorization"
+    implementation "com.exampleother:other-client:1.0.0"
+    runtimeOnly "io.netty.incubator:netty-incubator-transport-native-io_uring:0.0.26.Final:linux-x86_64"
+
+    testImplementation "io.quarkus:quarkus-junit5-mockito"
+}
+
+configurations.all {
+    resolutionStrategy {
+        force 'org.postgresql:postgresql:42.7.12'
+    }
+}

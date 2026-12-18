@@ -186,7 +186,7 @@ projectValidation {
 				new File("$srcDirectory").mkdirs()
 				new File(getFilePath(typescriptVersionFile)).mkdirs()
 				new File("${typescriptVersionFile}").withWriter { writer ->
-					writer << "export default \"${project.version}\";" << NELINE
+					writer << "export default \"${version}\";" << NELINE
 				}
 			}
 		}
@@ -195,8 +195,9 @@ projectValidation {
 
 if (!project.getProperty('IS_NEW')) {
 	build() {
+		def isTargetStatic = project.hasProperty("targetStatic") && project.getProperty("targetStatic")
 		doFirst {
-			if (project.hasProperty("targetStatic") && project.getProperty("targetStatic")) {
+			if (isTargetStatic) {
 				printInfo("> Create " + colorize(HIGHLITE_LEVEL, "static") + " build.")
 			} else {
 				printInfo("> Create node " + colorize(HIGHLITE_LEVEL, "server") + " build.")
@@ -204,7 +205,7 @@ if (!project.getProperty('IS_NEW')) {
 		}
 		
 		doLast {
-			if (project.hasProperty("targetStatic") && project.getProperty("targetStatic")) {
+			if (isTargetStatic) {
 				addCommonGradlePropertyList("allowedMainDirectories", "$commonGradleBuildDistPath")
 				copyFile("$rootDirectory/$versionFilename", "$commonGradleBuildDistPath/$versionFilename")
 

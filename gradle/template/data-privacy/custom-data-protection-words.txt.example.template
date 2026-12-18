@@ -1,0 +1,14 @@
+#########################################################################
+#
+# Protected words of the organization (toolarium-agentic-engineering)
+#
+# Rename this file to custom-data-protection-words.txt to activate it.
+# One word or phrase per line; # starts a comment, empty lines are
+# ignored. Matching ignores case. The list is combined with the
+# project's own conf/custom-data-protection-words.txt.
+#
+#########################################################################
+
+# examples:
+# Acme Corp
+# acme

@@ -186,6 +186,7 @@ addCommonGradlePropertyList("allowedMainDirectories", "$rootDirectory/shared")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/nuxt.config.js")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/nuxt.config.ts")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/.npmrc")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/.nuxtrc")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/app.vue")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/nuxt.config.js")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/nuxt.config.ts")
@@ -249,7 +250,7 @@ projectValidation {
 				new File("$srcDirectory").mkdirs()
 				new File(getFilePath(typescriptVersionFile)).mkdirs()
 				new File("${typescriptVersionFile}").withWriter { writer ->
-					writer << "export default \"${project.version}\";" << NELINE
+					writer << "export default \"${version}\";" << NELINE
 				}
 			}
 		}
@@ -258,8 +259,9 @@ projectValidation {
 
 if (!project.getProperty('IS_NEW')) {
 	build() {
+		def isTargetStatic = project.hasProperty("targetStatic") && "true".equalsIgnoreCase("" + project.getProperty("targetStatic"))
 		doFirst {
-            if (project.hasProperty("targetStatic") && "true".equalsIgnoreCase("" + project.getProperty("targetStatic"))) {
+            if (isTargetStatic) {
 				printInfo("> Create " + colorize(HIGHLITE_LEVEL, "static") + " build.")
 			} else {
 				printInfo("> Create node " + colorize(HIGHLITE_LEVEL, "server") + " build.")
@@ -267,7 +269,7 @@ if (!project.getProperty('IS_NEW')) {
 		}
 		
 		doLast {
-            if (project.hasProperty("targetStatic") && "true".equalsIgnoreCase("" + project.getProperty("targetStatic"))) {
+            if (isTargetStatic) {
 				addCommonGradlePropertyList("allowedMainDirectories", "$commonGradleBuildDistPath")
 				copyFile("$rootDirectory/$versionFilename", "$commonGradleBuildDistPath/$versionFilename")
 

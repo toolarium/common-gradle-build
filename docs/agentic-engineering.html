@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agentic Engineering - common-gradle-build</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; line-height: 1.6; max-width: 960px; margin: 0 auto; padding: 2rem; color: #24292e; }
+  h1 { border-bottom: 1px solid #eaecef; padding-bottom: 0.3em; }
+  h2 { border-bottom: 1px solid #eaecef; padding-bottom: 0.3em; margin-top: 1.5em; }
+  h3 { margin-top: 1.2em; }
+  code { background: #f6f8fa; padding: 0.2em 0.4em; border-radius: 3px; font-size: 85%; }
+  pre { background: #f6f8fa; padding: 1em; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #dfe2e5; padding: 6px 13px; text-align: left; }
+  th { background: #f6f8fa; font-weight: 600; }
+  tr:nth-child(even) { background: #f6f8fa; }
+  a { color: #0366d6; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  ul { padding-left: 1.5em; }
+  .back-link { margin-bottom: 1em; }
+  .sister-banner {
+    background: linear-gradient(135deg, #e3f2fd 0%, #e8eaf6 100%);
+    border: 1px solid #90caf9;
+    border-left: 4px solid #1976d2;
+    border-radius: 6px;
+    padding: 1rem 1.3rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+  .sister-banner .icon { font-size: 1.5rem; flex-shrink: 0; }
+  .sister-banner strong a { color: #1565c0; text-decoration: none; }
+  .sister-banner strong a:hover { text-decoration: underline; }
+  .sister-banner p { margin: 0; font-size: 0.93rem; color: #37474f; }
+  .github-corner:hover .octo-arm { animation: octocat-wave 560ms ease-in-out; }
+  @keyframes octocat-wave {
+    0%, 100% { transform: rotate(0); }
+    20%, 60% { transform: rotate(-25deg); }
+    40%, 80% { transform: rotate(10deg); }
+  }
+  .github-corner svg { fill: #24292e; color: #fff; position: fixed; top: 0; right: 0; z-index: 10; }
+  @media (max-width: 600px) { .github-corner svg { width: 50px; height: 50px; } }
+
+  @media (prefers-color-scheme: dark) {
+    body { background: #0d1117; color: #e6edf3; }
+    h1, h2 { border-bottom-color: #30363d; }
+    code { background: #1c2128; color: #e6edf3; }
+    pre { background: #161b22; color: #e6edf3; }
+    pre code { color: inherit; }
+    table { border-color: #30363d; }
+    th, td { border-color: #30363d; }
+    th { background: #161b22; }
+    tr:nth-child(even) { background: #161b22; }
+    a { color: #58a6ff; }
+    .sister-banner { background: linear-gradient(135deg, #0d1b2a 0%, #111827 100%); border-color: #1e3a5f; border-left-color: #58a6ff; }
+    .sister-banner strong a { color: #58a6ff; }
+    .sister-banner p { color: #8b949e; }
+    .github-corner svg { fill: #e6edf3; color: #0d1117; }
+  }
+</style>
+</head>
+<body>
+<a href="https://github.com/toolarium/common-gradle-build" class="github-corner" aria-label="View on GitHub">
+  <svg width="70" height="70" viewBox="0 0 250 250" aria-hidden="true">
+    <path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path>
+    <path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm"></path>
+    <path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor"></path>
+  </svg>
+</a>
+
+<p class="back-link"><a href="https://github.com/toolarium/common-gradle-build">&larr; Back</a></p>
+
+<h1>Agentic Engineering Support</h1>
+
+<div class="sister-banner">
+  <span class="icon">&#x1F916;</span>
+  <p>Works with <strong><a href="https://github.com/toolarium/toolarium-agentic-engineering">toolarium-agentic-engineering</a></strong> &mdash; install and configure <a href="https://docs.anthropic.com/en/docs/claude-code/overview">Claude Code</a> user settings for toolarium Gradle projects with a single command via <a href="https://github.com/toolarium/common-build">common-build</a>.</p>
+</div>
+
+<h2>Overview</h2>
+
+<p>The <a href="https://github.com/toolarium/toolarium-agentic-engineering">toolarium-agentic-engineering</a> project provides <a href="https://docs.anthropic.com/en/docs/claude-code/overview">Claude Code</a> user settings tailored for toolarium projects, including those built with common-gradle-build. Install it once via <a href="https://github.com/toolarium/common-build">common-build</a>:</p>
+
+<pre><code>cb --install agentic-engineering</code></pre>
+
+<p>This downloads the release archive and runs the setup script to install or update Claude Code configuration in your home directory (<code>~/.claude</code> on Linux/macOS, <code>%USERPROFILE%\.claude</code> on Windows).</p>
+
+<h2>What Gets Installed</h2>
+
+<p>The setup configures Claude Code with (your own settings, skills and agents are kept):</p>
+
+<ul>
+<li><strong>Rules</strong> &mdash; generic working rules for every session, including the agent part of the Definition of Done</li>
+<li><strong>Permissions</strong> &mdash; deny/ask rules (e.g. no <code>git commit</code>/<code>git push</code>, no access to credentials); the <code>auto</code> and <code>bypassPermissions</code> modes are disabled</li>
+<li><strong>Hooks</strong> &mdash; credential and override checks, project type and organization context, organization hooks, data privacy</li>
+<li><strong>Skills</strong> &mdash; on-demand guideline sets that the agent loads when a task touches their topic</li>
+<li><strong>Agents</strong> &mdash; a read-only <code>reviewer</code> subagent that checks changes</li>
+</ul>
+
+<h2>Project Type Context</h2>
+
+<p>common-gradle-build projects declare their type in <code>gradle.properties</code>:</p>
+
+<pre><code>projectType = java-library</code></pre>
+
+<p>The <code>project-type-context.sh</code> SessionStart hook reads this value and automatically adds the relevant skills to the Claude Code session context. No manual configuration is needed &mdash; the agent gets the right guidelines for the project it is working in.</p>
+
+<h3>Skills per project type</h3>
+
+<table>
+<thead>
+<tr><th>Project type</th><th>Description</th><th>Skills loaded automatically</th></tr>
+</thead>
+<tbody>
+<tr><td><code>java-library</code></td><td>Standard Java library with compilation, testing, publication, and signing</td><td><code>toolarium-common-build</code>, <code>toolarium-common-gradle-build</code>, <code>toolarium-java-coding-standards</code>, <code>toolarium-java-testing</code>, <code>toolarium-documentation</code></td></tr>
+<tr><td><code>java-application</code></td><td>Executable Java application with shadow/fat jar and container support</td><td>same as <code>java-library</code> + <code>toolarium-dockerfile</code></td></tr>
+<tr><td><code>quarkus</code></td><td>Quarkus REST service with optimized JVM options and Alpine container support</td><td><code>toolarium-common-build</code>, <code>toolarium-common-gradle-build</code>, <code>toolarium-java-coding-standards</code>, <code>toolarium-java-testing</code>, <code>toolarium-quarkus-health-checks</code>, <code>toolarium-dockerfile</code>, <code>toolarium-documentation</code></td></tr>
+<tr><td><code>quarkus-database</code></td><td>Quarkus service with database support (auto-detected when <code>quarkus-jdbc</code> or <code>quarkus-liquibase</code> appears in <code>build.gradle</code>)</td><td>same as <code>quarkus</code> + <code>toolarium-liquibase</code></td></tr>
+<tr><td><code>container</code></td><td>Container image building with Docker/nerdctl</td><td><code>toolarium-common-build</code>, <code>toolarium-common-gradle-build</code>, <code>toolarium-dockerfile</code>, <code>toolarium-documentation</code></td></tr>
+<tr><td><code>kubernetes-product</code></td><td>Kubernetes deployments with manifest generation and product assembly</td><td>same as <code>container</code></td></tr>
+<tr><td><code>nuxtjs</code></td><td>Nuxt.js with TypeScript support and localization</td><td>same as <code>container</code></td></tr>
+<tr><td><code>react</code></td><td>React single-page application projects</td><td>same as <code>container</code></td></tr>
+<tr><td><code>vuejs</code></td><td>Vue.js single-page application projects</td><td>same as <code>container</code></td></tr>
+<tr><td><code>openapi</code></td><td>OpenAPI spec generation using the openapi-generator plugin</td><td><code>toolarium-common-build</code>, <code>toolarium-common-gradle-build</code>, <code>toolarium-documentation</code></td></tr>
+<tr><td><code>config</code></td><td>Configuration package projects (properties, YAML)</td><td>same as <code>openapi</code></td></tr>
+<tr><td><code>script</code></td><td>Shell/bash script projects with distribution archives</td><td>same as <code>openapi</code></td></tr>
+<tr><td><code>documentation</code></td><td>AsciiDoctor documentation rendering to HTML and PDF</td><td>same as <code>openapi</code></td></tr>
+<tr><td><code>organization-config</code></td><td>Organization-level configuration and policy management</td><td>same as <code>openapi</code></td></tr>
+<tr><td><code>testing</code></td><td>End-to-end testing with Playwright, container-based test execution</td><td>same as <code>openapi</code> + <code>toolarium-java-coding-standards</code>, <code>toolarium-java-testing</code>, <code>toolarium-dockerfile</code></td></tr>
+</tbody>
+</table>
+
+<p>Organizations can extend any list by adding a <code>project-types/&lt;type&gt;.txt</code> file to their organization config <code>agentic/</code> folder. Use <code>include &lt;type&gt;</code> to reuse an existing list.</p>
+
+<h2>Organization Layer</h2>
+
+<p>An organization adds its own configuration on top of the generic setup &mdash; it can only add, never weaken. It lives in the <a href="https://github.com/toolarium/common-build/blob/master/docs/organization-config.md">organization config</a> repository; a new <code>organization-config</code> project gets samples of all files:</p>
+
+<pre><code>agentic/
+  rules.md                  &larr; short organization rules, added to every session
+  definition-of-done.md     &larr; the organization's Definition of Done, added to every session
+  permissions.txt           &larr; deny &lt;rule&gt; | ask &lt;rule&gt;, one per line
+  skills/&lt;name&gt;/SKILL.md    &larr; organization guidelines, read when a task needs them
+  project-types/&lt;type&gt;.txt  &larr; organization skills per project type
+  hooks.json                &larr; organization hooks (same format as "hooks" in settings.json)
+  hooks/                    &larr; the hook scripts, referenced as ${AGENTIC_ORGANIZATION_DIR}/hooks/&lt;name&gt;.sh
+conf/
+  custom-data-protection-words.txt  &larr; protected words (data privacy)
+  custom-data-protection-key.txt    &larr; optional shared token key (a secret)</code></pre>
+
+<p>The organization is resolved <strong>per project</strong>, the same way the build does: the project's git remote URL selects the organization config in <code>.cb-custom-config</code>. The hooks do this at the start of every Claude Code session, so a change takes effect in the next session after cb has fetched it. The exception is <code>permissions.txt</code>: Claude Code can't switch permissions per project, so <code>cb --install agentic-engineering</code> merges the deny/ask rules of all organization configs found into <code>~/.claude/settings.json</code>; re-run it after a change.</p>
+
+<p>Several organizations can share a <strong>general config</strong> (same layout, its own repository). An organization inherits it by fetching it into <code>parent/</code> from its <code>bin/cb-custom.sh</code>/<code>.bat</code> (<code>customConfigUpdateEnd</code>, calling <code>agentic-parent-update</code> of toolarium-agentic-engineering); its content is combined with the organization's, and the organization wins on skill names and on the data-privacy key. The generated <code>agentic/README.md</code> shows the snippet.</p>
+
+<p>Samples are created inactive where needed (<code>hooks.json.example</code>, <code>SKILL.md.example</code>, <code>custom-data-protection-words.txt.example</code>); rename them to activate them. No key sample is created: the key is a secret, add it only if access to the organization config repository is restricted.</p>
+
+<p>For details see the <a href="https://github.com/toolarium/toolarium-agentic-engineering/blob/main/docs/organization-layer.md">organization layer</a> and <a href="https://github.com/toolarium/toolarium-agentic-engineering#data-privacy">data privacy</a> documentation.</p>
+
+<h2>Project Configuration File</h2>
+
+<p>Add a <code>.toolarium-agentic-engineering</code> file to the project root to participate in toolarium-agentic-engineering support. An empty file keeps all hooks active. Set <code>hooks = off</code> (with a matching entry in the Overrides table of <code>AGENTS.md</code>) to disable all toolarium hooks for that project (credential and override checks, project type and organization context, organization hooks, data privacy). Only a human may change the file.</p>
+
+<h2>See Also</h2>
+
+<ul>
+<li><a href="https://github.com/toolarium/toolarium-agentic-engineering">toolarium-agentic-engineering</a> &mdash; the upstream project</li>
+<li><a href="https://github.com/toolarium/common-build">common-build</a> &mdash; toolchain and package management</li>
+<li><a href="https://github.com/toolarium/common-gradle-build">common-gradle-build</a> &mdash; back to main documentation</li>
+</ul>
+
+</body>
+</html>

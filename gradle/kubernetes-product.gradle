@@ -100,8 +100,9 @@ task customJar(type: Jar, dependsOn: ['kubernetesJar']) { jar ->
 	group = 'Build'
     duplicatesStrategy = 'exclude' // work around, currendly don't work "$duplicatesStrategy"
 	description = 'Assembles the kubernetes configuration into a jar file'
-	onlyIf { return (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) }
-	
+	def doCreateCustomJarKP = project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")
+	onlyIf { return doCreateCustomJarKP }
+
 	// define proper manifest
 	manifest {
 		attributes 	'Specification-Title'   : rootProject.name,
@@ -135,9 +136,11 @@ project.ext.set("dockerDeploymentSourcePath", "build/${kubernetesApplicationConf
 project.ext.set("kubernetesProductServicesPathname", "container")
 
 ext.kubernetesConfigurationProjctPath = "${kubernetesConfigurationServicesPath}/${kubernetesConfigurationPathname}"
-artifacts {
-	archives kubernetesJar
-	archives customJar
+if (cgbGradleMajor < 10) {
+	artifacts {
+		archives kubernetesJar
+		archives customJar
+	}
 }
 
 
@@ -497,17 +500,20 @@ task kubernetesIngress() {
 	group = 'Build'
 	description = 'Creates kubernetes ingress configuration'
 	dependsOn kubernetesApplicationConfig
-	onlyIf { return project.hasProperty('kubernetesSupportIngressNginx') && project.getProperty('kubernetesSupportIngressNginx') }
-	
+	def hasIngressNginx = project.hasProperty('kubernetesSupportIngressNginx') && project.getProperty('kubernetesSupportIngressNginx')
+	def showIngressDeprecation = project.hasProperty('kubernetesIngressNginxDeprecationWarning') && "true".equalsIgnoreCase("${project.getProperty('kubernetesIngressNginxDeprecationWarning')}".toString().trim())
+	def hasOnlineConn = project.hasProperty('HAS_ONLINE_CONNECTION') && project.getProperty('HAS_ONLINE_CONNECTION')
+	def hasDownloadIngress = project.hasProperty('kubernetesDownloadIngressNginxVersion') && project.getProperty('kubernetesDownloadIngressNginxVersion') && project.hasProperty('kubernetesIngressUrl')
+	onlyIf { return hasIngressNginx }
+
 	doFirst {
-		if (project.hasProperty('kubernetesIngressNginxDeprecationWarning') && "true".equalsIgnoreCase("${project.getProperty('kubernetesIngressNginxDeprecationWarning')}".toString().trim())) {
+		if (showIngressDeprecation) {
 			printWarn("DEPRECATED: ingress-nginx is archived (March 2026) and will receive no further security updates.")
 			printWarn("            Migrate to Gateway API: set " + colorize(HIGHLITE_LEVEL, "kubernetesGatewayApiSupport=true"))
 		}
 		printInfo("> Create kubernetes ingress configuration " + colorize(HIGHLITE_LEVEL, "${kubernetesIngresControlFilename}".replace("$gradleBuildDirectory/", "")) + ".")
 
-		def hasOnlineConnection = project.hasProperty('HAS_ONLINE_CONNECTION') && project.getProperty('HAS_ONLINE_CONNECTION')
-		if (hasOnlineConnection && project.hasProperty('kubernetesDownloadIngressNginxVersion') && project.getProperty('kubernetesDownloadIngressNginxVersion') && project.hasProperty('kubernetesIngressUrl')) {
+		if (hasOnlineConn && hasDownloadIngress) {
 			def count = downloadAndReplace("$kubernetesIngressUrl", "$kubernetesIngresControlFilename", "$kubernetesNamespace")
 		} else {
 			createFileFromTemplate("$kubernetesIngresControlFilename", getTemplateFile('kubernetes-ingess-nginx.template'), true /*overwrite*/, false /*print*/)
@@ -523,7 +529,8 @@ task kubernetesGatewayApi() {
 	group = 'Build'
 	description = 'Creates kubernetes Gateway API configuration (HTTPRoute)'
 	dependsOn kubernetesApplicationConfig
-	onlyIf { return project.hasProperty('kubernetesGatewayApiSupport') && "true".equalsIgnoreCase("${project.getProperty('kubernetesGatewayApiSupport')}".toString().trim()) }
+	def hasGatewayApi = project.hasProperty('kubernetesGatewayApiSupport') && "true".equalsIgnoreCase("${project.getProperty('kubernetesGatewayApiSupport')}".toString().trim())
+	onlyIf { return hasGatewayApi }
 
 	doFirst {
 		def gatewayApiPath = "${kubernetesConfigurationElementsPath}"
@@ -548,7 +555,8 @@ task kubernetesIdm() {
 	group = 'Build'
 	description = 'Creates kubernetes idm configuration'
 	dependsOn kubernetesApplicationConfig
-	onlyIf { return project.hasProperty('kubernetesSupportIdm') && project.getProperty('kubernetesSupportIdm') }
+	def hasIdmSupport = project.hasProperty('kubernetesSupportIdm') && project.getProperty('kubernetesSupportIdm')
+	onlyIf { return hasIdmSupport }
 
 	doFirst {
 		def idmFile = "$kubernetesConfigurationServicesPath/${kubernetesConfigurationPathname}/${rootProject.name}-kubernetes-idm.yaml"
@@ -566,7 +574,8 @@ task kubernetesIdm() {
 task kubernetesDatabase() {
 	group = 'Build'
 	description = 'Creates kubernetes database configuration'
-	onlyIf { return project.hasProperty('kubernetesSupportDatabase') && project.getProperty('kubernetesSupportDatabase') }
+	def hasDbSupport = project.hasProperty('kubernetesSupportDatabase') && project.getProperty('kubernetesSupportDatabase')
+	onlyIf { return hasDbSupport }
 	
 	doFirst {
 		def databaseFilename = "sample/${rootProject.name}-kubernetes-database.yaml"
@@ -604,12 +613,14 @@ task extractKubernetesInformation() {
 	description = 'Extract kubernetes jar file dependencies'
     dependsOn configurations.kubernetes
 
+	def ekiK8sConfig = project.configurations.kubernetes
+	def ekiProjectVersion = project.version
 	doLast {
 		def kubernetesInformationMap=[:]
 		def kubernetesSourceInformationMap=[:]
 		new File("$gradleBuildDirectory").mkdirs()
-		
-		Set<File> files = project.configurations.kubernetes.files
+
+		Set<File> files = ekiK8sConfig.files
 		for (File file : files) {
 			String[] sourceNameWithVersion = parseNameWithVersion(file.name.replace(".jar", "").replace("-kubernetes", ""))
 			var sourceFileName = sourceNameWithVersion[0] + ":" + sourceNameWithVersion[1]
@@ -742,7 +753,7 @@ task processKubernetesDependencies() {
 			new File("$kubernetesConfigurationServicesPath/${kubernetesConfigurationPathname}").eachFileRecurse (groovy.io.FileType.FILES) { file ->
 				logInfo("  -> Process kubernetes dependency " + colorize(HIGHLITE_LEVEL, file.getName()) + "...")
 
-				def tempFilename = getUniqueTempName("${rootProject.name}", "${project.version}-" + file.getName(), null)
+				def tempFilename = getUniqueTempName("${rootProject.name}", "${ekiProjectVersion}-" + file.getName(), null)
 				def tempFile = new File(tempFilename)
 				def changedFile = false
 
@@ -811,9 +822,9 @@ task processKubernetesDependencies() {
 		}
 		
 		// replace global environment variable
-		def buildId = "${project.ext.scmVersionNumber}"
+		def buildId = "${scmVersionNumber}"
 		if (buildId == null || buildId.toString().isBlank()) {
-			buildId = "${project.ext.majorVersionNumber}_${project.ext.minorVersionNumber}_${project.ext.revisionVersionNumber}"
+			buildId = "${majorVersionNumber}_${minorVersionNumber}_${revisionVersionNumber}"
 		}
 		replaceFile("$kubernetesConfigurationServicesPath/$kubernetesConfigurationPathname", ".yaml", "@@PRODUCT_BUILD_ID@@", "$buildId"); //.each{ printInfo("Modified service kubernetes file " + it + ".") }			
 		replaceFile("$kubernetesConfigurationElementsPath/$kubernetesConfigurationPathname", ".yaml", "@@PRODUCT_BUILD_ID@@", "$buildId"); //.each{ printInfo("Modified elements kubernetes file " + it + ".") }			
@@ -829,8 +840,10 @@ ext.printDocumentationEndLine = 0
 task generateEnumConfigurationDocumentation(dependsOn: ['prepareEnumConfigurationIndex', 'extractKubernetesInformation']) {
 	group = 'Documentation'
 	description = 'Generate enum configuration documentation (AsciiDoc and/or Markdown)'
-	onlyIf { return ((project.hasProperty('enumConfigurationDocAsciidoc') && project.getProperty('enumConfigurationDocAsciidoc')) 
-	              || (project.hasProperty('enumConfigurationDocMarkdown') && project.getProperty('enumConfigurationDocMarkdown'))) }
+	def gedTaskContainer = project.tasks
+	def hasEnumDocAsciidoc = project.hasProperty('enumConfigurationDocAsciidoc') && project.getProperty('enumConfigurationDocAsciidoc')
+	def hasEnumDocMarkdown = project.hasProperty('enumConfigurationDocMarkdown') && project.getProperty('enumConfigurationDocMarkdown')
+	onlyIf { return (hasEnumDocAsciidoc || hasEnumDocMarkdown) }
 	doLast {
 		new File("$gradleBuildDirectory/${generatedCommonGradleSubfolderName}").mkdirs()
 		new File("${generatedCommonGradleBaseBuildSources}").mkdirs()
@@ -846,7 +859,7 @@ task generateEnumConfigurationDocumentation(dependsOn: ['prepareEnumConfiguratio
 		generateEnumConfigurationDoc("$kubernetesApplicationInformationPath/${kubernetesEnumConfigurationPathname}")
 
 		// copy enum-configuration adoc files into the asciidoc staging directory
-		if (project.tasks.findByName('convertAsciidoctorHtml') || project.tasks.findByName('convertAsciidoctorPdf')) {
+		if (gedTaskContainer.findByName('convertAsciidoctorHtml') || gedTaskContainer.findByName('convertAsciidoctorPdf')) {
 			def stagingDir = new File("${asciidocStagingDirectory}")
 			if (stagingDir.exists()) {
 				copy {
@@ -866,12 +879,18 @@ task generateEnumConfigurationDocumentation(dependsOn: ['prepareEnumConfiguratio
 task generateVulnerabilityScannerReport {
 	group = 'Documentation'
 	description = 'Generate vulnerability scanner reports (Markdown, AsciiDoc, SBOM, SARIF).'
+	def gvrHasReportMarkdown = project.hasProperty("vulnerabilityScannerReportMarkdown") && "true".equalsIgnoreCase("${project.getProperty('vulnerabilityScannerReportMarkdown')}")
+	def gvrHasReportAdoc = project.hasProperty("vulnerabilityScannerReportAdoc") && "true".equalsIgnoreCase("${project.getProperty('vulnerabilityScannerReportAdoc')}")
+	def gvrHasReportSbom = project.hasProperty("vulnerabilityScannerReportSbom") && "true".equalsIgnoreCase("${project.getProperty('vulnerabilityScannerReportSbom')}")
+	def gvrHasReportSarif = project.hasProperty("vulnerabilityScannerReportSarif") && "true".equalsIgnoreCase("${project.getProperty('vulnerabilityScannerReportSarif')}")
+	def gvrIsSnapshot = project.hasProperty('isSnapshotVersion') && project.getProperty('isSnapshotVersion')
+	def gvrRootDir = "${project.rootDir}"
+	def gvrProjectVersion = project.version
+	def gvrHasDockerRef = project.hasProperty('kubernetesDockerReferenceFile')
+	def gvrDockerRefPath = gvrHasDockerRef ? "${project.getProperty('kubernetesDockerReferenceFile')}" : null
+	def gvrTaskContainer = project.tasks
 	onlyIf {
-		return vulnerabilityScannerIsEnabled &&
-			["vulnerabilityScannerReportMarkdown", "vulnerabilityScannerReportAdoc",
-			 "vulnerabilityScannerReportSbom", "vulnerabilityScannerReportSarif"].any {
-				project.hasProperty(it) && "true".equalsIgnoreCase("${project.getProperty(it)}")
-			}
+		return vulnerabilityScannerIsEnabled && (gvrHasReportMarkdown || gvrHasReportAdoc || gvrHasReportSbom || gvrHasReportSarif)
 	}
 
 	doLast {
@@ -880,18 +899,21 @@ task generateVulnerabilityScannerReport {
 			return
 		}
 
-		def isSnapshot = project.hasProperty('isSnapshotVersion') && project.getProperty('isSnapshotVersion')
-		def severity = isSnapshot ? "CRITICAL,HIGH,MEDIUM,LOW" : "${vulnerabilityScannerSeverity}"
+		def isSnapshot = gvrIsSnapshot
+		def severity = "${vulnerabilityScannerSeverity}"
+		if (isSnapshot) {
+			severity = "CRITICAL,HIGH,MEDIUM,LOW"
+		}
 		def baseCmd = "${vulnerabilityScannerCmd} --quiet"
 		def baseOptions = "--scanners ${vulnerabilityScannerScanners} --severity ${severity} --format json --exit-code ${vulnerabilityScannerExitCode} --skip-dirs .gradle"
-		def scanPath = "${project.rootDir}"
+		def scanPath = gvrRootDir
 		def blacklistedEntries = collectBlacklistedDependencies()
 
 		def scanSections = []
 		def imageOverview = []
 
 		// check for docker reference file before deciding which scans to include
-		def dockerRefFile = project.hasProperty('kubernetesDockerReferenceFile') ? new File("${project.getProperty('kubernetesDockerReferenceFile')}") : null
+		def dockerRefFile = (gvrDockerRefPath != null) ? new File(gvrDockerRefPath) : null
 		def hasDockerRefFile = dockerRefFile != null && dockerRefFile.exists()
 
 		// dependency scan (rootfs) – only added as a section when no container images are referenced
@@ -904,7 +926,7 @@ task generateVulnerabilityScannerReport {
 		def depJsonOutput = (depJsonFile.exists() && depJsonFile.length() > 0) ? depJsonFile.text.trim() : '{"Results":[]}'
 		def depResult = collectVulnerabilityFindingsFromJson(depJsonOutput, severity, blacklistedEntries)
 		if (!hasDockerRefFile) {
-			scanSections.add([label: "${rootProject.name}:${project.version}", findings: depResult.findings, whitelistedCount: depResult.whitelistedCount])
+			scanSections.add([label: "${rootProject.name}:${gvrProjectVersion}", findings: depResult.findings, whitelistedCount: depResult.whitelistedCount])
 		}
 		if (depJsonFile.exists()) { depJsonFile.delete() }
 
@@ -985,7 +1007,7 @@ task generateVulnerabilityScannerReport {
 		generateVulnerabilityScannerReports(scanSections, imageOverview, severity, "${vulnerabilityScannerReportOutputPath}", "${vulnerabilityScannerReportOutputPath}")
 
 		// copy vulnerability adoc files into the asciidoc staging directory
-		if (project.tasks.findByName('convertAsciidoctorHtml') || project.tasks.findByName('convertAsciidoctorPdf')) {
+		if (gvrTaskContainer.findByName('convertAsciidoctorHtml') || gvrTaskContainer.findByName('convertAsciidoctorPdf')) {
 			def stagingDir = new File("${asciidocStagingDirectory}")
 			if (stagingDir.exists()) {
 				copy {
@@ -1034,13 +1056,21 @@ if (project.tasks.findByName('prepareAsciidocSource')) {
  ****************************************************************************************/
 task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', 'kubernetesIdm', 'extractKubernetes', 'extractKubernetesInformation', 'copyAppResources', 'processKubernetesDependencies', 'prepareEnumConfigurationIndex', 'kubernetesDatabase']) {
 	group = 'Build'
-	description = 'Concat kubernetes dependencies'	
+	description = 'Concat kubernetes dependencies'
 
+	def kcHasKustomize = project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')
+	def kcHasIngress = project.hasProperty('kubernetesSupportIngressNginx') && "true".equalsIgnoreCase("${project.getProperty('kubernetesSupportIngressNginx')}".toString().trim())
+	def kcHasAdditionalContent = project.hasProperty('kubernetesFileAdditionalContent') && !project.getProperty('kubernetesFileAdditionalContent').toString().trim().isEmpty()
+	def kcAdditionalContent = kcHasAdditionalContent ? project.getProperty('kubernetesFileAdditionalContent').toString() : ""
+	def kcHasIngressControl = project.hasProperty('kubernetesIngresControlFilename') && !project.getProperty('kubernetesIngresControlFilename').toString().trim().isEmpty()
+	def kcHasGatewayApi = project.hasProperty('kubernetesGatewayApiSupport') && "true".equalsIgnoreCase("${project.getProperty('kubernetesGatewayApiSupport')}".toString().trim())
+	def kcHasProductInfo = project.hasProperty('kubernetesProductInformationSupport') && project.getProperty('kubernetesProductInformationSupport')
+	def kcHasInstallSupport = project.hasProperty('kubernetesInstallSupport') && project.getProperty('kubernetesInstallSupport')
 	doLast {			
 		new File("$kubernetesConfigurationPath").mkdirs()
 		new File("$kubernetesConfigurationElementsPath").mkdirs()
 		
-		if (project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')) {
+		if (kcHasKustomize) {
 			new File("$gradleBuildDirectory/${kustomizeConfigurationPathname}").mkdirs()
 			new File("$kustomizeConfigurationPath").mkdirs()
 			new File("$kustomizeConfigurationPath/$kustomizeBaseServicesConfigurationPath").mkdirs()
@@ -1058,7 +1088,7 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 		
 		// set uninstall information
 		def kubernetesDeleteApplication = "${kubernetesDeleteCommand} namespace ${kubernetesNamespace} --namespace=${kubernetesNamespace}"
-		if (project.hasProperty('kubernetesSupportIngressNginx') && "true".equalsIgnoreCase("${project.getProperty('kubernetesSupportIngressNginx')}".toString().trim())) {
+		if (kcHasIngress) {
 			kubernetesDeleteApplication += NELINE + "${kubernetesDeleteCommand} -A ValidatingWebhookConfiguration ingress-nginx-admission"
 		}
 		setCommonGradleDefaultPropertyIfNull('kubernetesDeleteApplication', kubernetesDeleteApplication)
@@ -1085,8 +1115,8 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 		}
 
 		// add additional content
-		if (project.hasProperty('kubernetesFileAdditionalContent') && !project.getProperty('kubernetesFileAdditionalContent').toString().trim().isEmpty()) {
-			def additionalContent = project.getProperty('kubernetesFileAdditionalContent').toString()
+		if (kcHasAdditionalContent) {
+			def additionalContent = kcAdditionalContent
 			if (!additionalContent.toString().endsWith(NELINE)) {
 				additionalContent = additionalContent.toString() + NELINE
 			}
@@ -1097,8 +1127,8 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 		}
 		
 		// combine ingress
-		if (project.hasProperty('kubernetesIngresControlFilename') && !project.getProperty('kubernetesIngresControlFilename').toString().trim().isEmpty()) {
-			if (project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')) {
+		if (kcHasIngressControl) {
+			if (kcHasKustomize) {
 				copyFile(kubernetesIngresControlFilename, "$kustomizeConfigurationPath/$kustomizeBaseControllerConfigurationPath/" + new File(kubernetesIngresControlFilename).getName())
 				kustomizeResources.add("$kustomizeBaseControllerConfigurationPath/" + new File(kubernetesIngresControlFilename).getName())
 			}
@@ -1116,7 +1146,7 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 		}
 
 		// combine Gateway API resources (HTTPRoute + Gateway)
-		if (project.hasProperty('kubernetesGatewayApiSupport') && "true".equalsIgnoreCase("${project.getProperty('kubernetesGatewayApiSupport')}".toString().trim())) {
+		if (kcHasGatewayApi) {
 			def httpRouteFile = new File("${kubernetesConfigurationElementsPath}/${rootProject.name}-httproute.yaml")
 			def gatewayFile = new File("${kubernetesConfigurationElementsPath}/${rootProject.name}-gateway.yaml")
 
@@ -1133,7 +1163,7 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 					}
 					fileContent.append("---" + NELINE)
 
-					if (project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')) {
+					if (kcHasKustomize) {
 						copyFile(f.absolutePath, "$kustomizeConfigurationPath/$kustomizeBaseConfigurationPath/" + f.getName())
 						kustomizeResources.add("$kustomizeBaseConfigurationPath/" + f.getName())
 					}
@@ -1330,7 +1360,7 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 				}
 
 				// prepare kustomize files
-				if (project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')) {
+				if (kcHasKustomize) {
 					def destFile = new File("$kustomizeConfigurationPath/$kustomizeBaseServicesConfigurationPath/" + file.getName())
 					file.withReader {
 						def serviceFileLine
@@ -1348,7 +1378,7 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 			}			
 		}	
 
-		if (project.hasProperty('kubernetesProductInformationSupport') && project.getProperty('kubernetesProductInformationSupport')) {
+		if (kcHasProductInfo) {
 			// create product service information
 			createProductServiceInfo(urlMap, serviceMap, serviceImageMap)
 		}
@@ -1374,7 +1404,7 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 		new File(kubernetesServicesFilename).write(controllerHeader)
 		new File(kubernetesServicesFilename).append(controllerContent)
 		
-		if (project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')) {
+		if (kcHasKustomize) {
 			def kustomizeFile = new File("$kustomizeConfigurationPath/$kustomizeBaseKustomization")
 			createFileFromTemplate(kustomizeFile.getPath(), getTemplateFile('kustomization.template'), true /*overwrite*/, true /*print*/, true /*replace*/, NELINE /*only nl*/)
 
@@ -1403,7 +1433,7 @@ task kubernetesConcat(dependsOn: ['kubernetesIngress', 'kubernetesGatewayApi', '
 			kustomizeResources.each{ kustomizeFile.append("  - " + it + NELINE) };
 		}
 
-		if (project.hasProperty('kubernetesInstallSupport') && project.getProperty('kubernetesInstallSupport')) {
+		if (kcHasInstallSupport) {
 			// create install information
 			createFileFromTemplate("$gradleBuildDirectory/$kubernetesConfigurationPathname/INSTALL.md", getTemplateFile('INSTALL.template'), true /*overwrite*/, false /*print*/, true /*replace*/, NELINE /*only nl*/)
 			createFileFromTemplate("$gradleBuildDirectory/$kubernetesConfigurationPathname/install.sh", getTemplateFile('install.sh.template'), true /*overwrite*/, false /*print*/, true /*replace*/, NELINE /*only nl*/)
@@ -1458,6 +1488,212 @@ if ("true".equalsIgnoreCase("" + project.getProperty('vulnerabilityScannerReport
 				include '*.md'
 				include '*.cdx.json'
 				include '*.sarif'
+			}
+		}
+	}
+}
+
+// collect CycloneDX SBOMs from referenced services into a combined SBOM and optionally into application-information
+if (project.hasProperty('cyclonedxCollectServiceSboms') && project.getProperty('cyclonedxCollectServiceSboms')) {
+	def sbomCollectDir = new File("${gradleBuildDirectory}/sbom")
+	def includeInAppInfo = project.hasProperty('cyclonedxIncludeServiceSbomsInApplicationInformation') && project.getProperty('cyclonedxIncludeServiceSbomsInApplicationInformation')
+
+	kubernetesJar.doFirst {
+		sbomCollectDir.mkdirs()
+
+		def dockerRefFile = project.hasProperty('kubernetesDockerReferenceFile') ? new File("${project.getProperty('kubernetesDockerReferenceFile')}") : null
+		if (dockerRefFile != null && dockerRefFile.exists()) {
+			def allImages = dockerRefFile.readLines().findAll { it.trim() && !it.trim().startsWith("#") }.collect { it.trim().replaceAll('^["\']|["\']$', '') }
+
+			def userHome = System.properties['user.home'].replace('\\', '/')
+			def releaseBase = "${userHome}/.gradle/common-gradle-build-releases"
+			if (project.hasProperty("releaseBaseDirectory")) {
+				releaseBase = project.getProperty("releaseBaseDirectory").toString()
+			}
+			def releaseDir = new File(releaseBase)
+			if (!releaseDir.exists()) {
+				return
+			}
+
+			def serviceSbomDir = new File(sbomCollectDir, "services")
+			if (includeInAppInfo) {
+				serviceSbomDir.mkdirs()
+			}
+
+			// combined SBOM: collect per-service components preserving service ownership
+			def schemaVersion = project.getProperty('cyclonedxSchemaVersion')
+			def serviceComponents = [] // list of [service, version, components, dependencies]
+			def allComponentsFlat = []
+			def seenKeys = new HashSet()
+			def serviceCount = 0
+
+			allImages.each { imgRef ->
+				def ref = imgRef.toString().trim().replaceAll(/@.*$/, '')
+				if (ref.contains("/")) {
+					return
+				}
+				def parts = ref.split(":")
+				def projName = parts[0]
+				def projVersion = null
+				if (parts.length > 1) {
+					projVersion = parts[1]
+				}
+				def versionFolder = projVersion
+				if (projVersion != null && projVersion.toUpperCase().contains("SNAPSHOT")) {
+					versionFolder = "snapshot"
+				}
+
+				def dirList = releaseDir.listFiles()
+				def componentIdDirs = []
+				if (dirList != null) {
+					componentIdDirs = dirList.findAll { it.isDirectory() }
+				}
+				for (def compDir : componentIdDirs) {
+					if (versionFolder == null) {
+						continue
+					}
+					def sbomDir = new File(compDir, "${projName}/${versionFolder}/sbom")
+					if (sbomDir.exists() && sbomDir.isDirectory()) {
+						// copy service-specific SBOM to services subfolder
+						if (includeInAppInfo) {
+							def targetDir = new File(serviceSbomDir, projName)
+							targetDir.mkdirs()
+							sbomDir.listFiles().each { sbomFile ->
+								java.nio.file.Files.copy(sbomFile.toPath(), new File(targetDir, sbomFile.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+							}
+							logInfo("  -> Collected SBOM for " + colorize(HIGHLITE_LEVEL, projName))
+						}
+
+						// parse components and dependencies from service SBOM
+						sbomDir.listFiles().findAll { it.name.endsWith(".cdx.json") || it.name.endsWith("bom.json") }.each { sbomFile ->
+							try {
+								def json = new groovy.json.JsonSlurper().parseText(sbomFile.text)
+								def comps = json.components
+								def deps = json.dependencies
+								def serviceComps = []
+								if (comps != null) {
+									comps.each { comp ->
+										def key = "${comp.group}:${comp.name}:${comp.version}"
+										if (!seenKeys.contains(key)) {
+											seenKeys.add(key)
+											allComponentsFlat.add(comp)
+										}
+										serviceComps.add("${comp.group}:${comp.name}:${comp.version}")
+									}
+								}
+								serviceComponents.add([
+									service: projName,
+									version: projVersion,
+									componentRefs: serviceComps,
+									dependencies: deps
+								])
+								serviceCount++
+							} catch (Exception e) {
+								logInfo("  Could not parse SBOM ${sbomFile.name}: " + e.getMessage())
+							}
+						}
+						break
+					}
+				}
+			}
+
+			// write combined SBOM with service-to-dependency mapping
+			if (!allComponentsFlat.isEmpty()) {
+				def NL = "\n"
+				def sb = new StringBuilder()
+				sb.append('{' + NL)
+				sb.append('  "bomFormat": "CycloneDX",' + NL)
+				sb.append('  "specVersion": "' + escapeJsonString(schemaVersion) + '",' + NL)
+				sb.append('  "serialNumber": "urn:uuid:' + UUID.randomUUID().toString() + '",' + NL)
+				sb.append('  "version": 1,' + NL)
+				sb.append('  "metadata": {' + NL)
+				sb.append('    "timestamp": "' + new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX") + '",' + NL)
+				sb.append('    "component": {' + NL)
+				sb.append('      "type": "application",' + NL)
+				sb.append('      "bom-ref": "' + escapeJsonString("${project.group}:${rootProject.name}:${project.version}") + '",' + NL)
+				sb.append('      "group": "' + escapeJsonString("${project.group}") + '",' + NL)
+				sb.append('      "name": "' + escapeJsonString("${rootProject.name}") + '",' + NL)
+				sb.append('      "version": "' + escapeJsonString("${project.version}") + '"' + NL)
+				sb.append('    }' + NL)
+				sb.append('  },' + NL)
+
+				// components: services as application components + all library components
+				sb.append('  "components": [' + NL)
+				def totalComponents = serviceComponents.size() + allComponentsFlat.size()
+				def compIdx = 0
+
+				// emit each service as an application component
+				serviceComponents.each { svc ->
+					def svcVersion = (svc.version != null) ? svc.version : "unknown"
+					def comma = ""
+					compIdx++
+					if (compIdx < totalComponents) {
+						comma = ","
+					}
+					sb.append('    {"type": "application", "bom-ref": "' + escapeJsonString(svc.service) + ':' + escapeJsonString(svcVersion) + '", ')
+					sb.append('"name": "' + escapeJsonString(svc.service) + '", "version": "' + escapeJsonString(svcVersion) + '"}' + comma + NL)
+				}
+
+				// emit all library components (deduplicated)
+				allComponentsFlat.eachWithIndex { comp, idx ->
+					def comma = ""
+					compIdx++
+					if (compIdx < totalComponents) {
+						comma = ","
+					}
+					sb.append('    ' + groovy.json.JsonOutput.toJson(comp) + comma + NL)
+				}
+				sb.append('  ],' + NL)
+
+				// dependencies: product depends on services, each service depends on its components
+				sb.append('  "dependencies": [' + NL)
+
+				// product root -> all services
+				sb.append('    {"ref": "' + escapeJsonString("${project.group}:${rootProject.name}:${project.version}") + '", "dependsOn": [')
+				serviceComponents.eachWithIndex { svc, idx ->
+					def svcVersion = (svc.version != null) ? svc.version : "unknown"
+					if (idx > 0) {
+						sb.append(', ')
+					}
+					sb.append('"' + escapeJsonString(svc.service) + ':' + escapeJsonString(svcVersion) + '"')
+				}
+				sb.append(']}')
+
+				// each service -> its components
+				serviceComponents.each { svc ->
+					def svcVersion = (svc.version != null) ? svc.version : "unknown"
+					sb.append(',' + NL + '    {"ref": "' + escapeJsonString(svc.service) + ':' + escapeJsonString(svcVersion) + '", "dependsOn": [')
+					svc.componentRefs.eachWithIndex { ref, idx ->
+						if (idx > 0) {
+							sb.append(', ')
+						}
+						sb.append('"' + escapeJsonString(ref) + '"')
+					}
+					sb.append(']}')
+				}
+
+				sb.append(NL + '  ]' + NL)
+				sb.append('}' + NL)
+
+				def combinedFile = new File(sbomCollectDir, "${rootProject.name}.cdx.json")
+				combinedFile.text = sb.toString()
+				logInfo("> Combined SBOM generated: " + colorize(HIGHLITE_LEVEL, prepareFilename(combinedFile.path)) + " (${allComponentsFlat.size()} components from ${serviceCount} services).")
+			}
+		}
+	}
+
+	kubernetesJar {
+		into "sbom", {
+			from sbomCollectDir, {
+				include '*.cdx.json'
+			}
+		}
+	}
+
+	if (includeInAppInfo) {
+		kubernetesJar {
+			into "${kubernetesApplicationConfigurationInformationPathname}/sbom", {
+				from new File("${gradleBuildDirectory}/sbom/services")
 			}
 		}
 	}
@@ -1531,11 +1767,22 @@ configurations.jar {
 }
 
 build { ->
+	def kpProjectName = project.name
+	def kpProjectVersion = project.version
+	def kpProjectDir = project.projectDir
+	def kpProjectExt = project.ext
+	def kpCreateFatJar = project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")
+	def kpHasClassifier = project.hasProperty("fatWebClassifierContext") && !project.getProperty("fatWebClassifierContext").toString().isEmpty()
+	def kpClassifierVal = kpHasClassifier ? project.getProperty("fatWebClassifierContext") : ""
+	def kpHasFatWebJarPath = project.hasProperty("fatWebJarPathName") && !project.getProperty("fatWebJarPathName").toString().isEmpty()
+	def kpFatWebJarPathVal = kpHasFatWebJarPath ? project.getProperty("fatWebJarPathName") : ""
+	def kpIsNew = project.getProperty('IS_NEW')
+	def kpInitScm = project.hasProperty('initScmForNewProjects') && project.getProperty('initScmForNewProjects')
 	doLast {
-		def fatJarFilename = "${gradleDistributionDirectory}/${project.name}-${project.version}.${fatJarPackageType}"
-		if (validBuild && project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")) {
+		def fatJarFilename = "${gradleDistributionDirectory}/${kpProjectName}-${kpProjectVersion}.${fatJarPackageType}"
+		if (validBuild && kpCreateFatJar) {
 			printInfo("> Create app " + colorize(HIGHLITE_LEVEL, "${fatJarFilename}".replace('\\', '/').replace("$gradleBuildDirectory/", "")) + "...")
-			setCommonGradleDefaultPropertyIfNull('jarRunnerFile', "${project.name}-${project.version}${fatJarClassifierContext}.jar");
+			setCommonGradleDefaultPropertyIfNull('jarRunnerFile', "${kpProjectName}-${kpProjectVersion}${fatJarClassifierContext}.jar");
 			def javaAppPath = "${gradleBuildDirectory}/app"
 			mkdir "$javaAppPath"
 			mkdir "$javaAppPath/lib"
@@ -1548,18 +1795,18 @@ build { ->
 					counter++
 				} else {
 				    printInfo("  -> Set fat-jar runner dependency " + colorize(HIGHLITE_LEVEL, it.getName()) + "...")
-					copyFile(""+it, "${gradleBuildDirectory}/${project.name}-${project.version}.jar", true)
+					copyFile(""+it, "${gradleBuildDirectory}/${kpProjectName}-${kpProjectVersion}.jar", true)
 					hasRunner = true
 				}
 			}
 
 			def fatWebClassifierContext = ""
-			if (project.hasProperty("fatWebClassifierContext") && !project.getProperty("fatWebClassifierContext").toString().isEmpty()) {
-				fatWebClassifierContext = "-" + project.getProperty("fatWebClassifierContext")
+			if (kpHasClassifier) {
+				fatWebClassifierContext = "-" + kpClassifierVal
 			}
-			printInfo("  -> Add fat-jar lib dependency " + colorize(HIGHLITE_LEVEL, "${project.name}-${project.version}${fatWebClassifierContext}.jar") + "...")
-			copyFile("${gradleBuildDirectory}/libs/${project.name}-${project.version}${fatWebClassifierContext}.jar", "${javaAppPath}/lib/${project.name}-${project.version}${fatWebClassifierContext}.jar")
-			delete "${gradleBuildDirectory}/libs/${project.name}-${project.version}${fatWebClassifierContext}.jar"
+			printInfo("  -> Add fat-jar lib dependency " + colorize(HIGHLITE_LEVEL, "${kpProjectName}-${kpProjectVersion}${fatWebClassifierContext}.jar") + "...")
+			copyFile("${gradleBuildDirectory}/libs/${kpProjectName}-${kpProjectVersion}${fatWebClassifierContext}.jar", "${javaAppPath}/lib/${kpProjectName}-${kpProjectVersion}${fatWebClassifierContext}.jar")
+			delete "${gradleBuildDirectory}/libs/${kpProjectName}-${kpProjectVersion}${fatWebClassifierContext}.jar"
 			
 			if (new File("${srcMainResourcesDirectory}").exists()) {
 				copy { from "${srcMainResourcesDirectory}" into "${javaAppPath}" } 
@@ -1575,7 +1822,7 @@ build { ->
 				addError("No jar dependency found!")
 			}
 
-			buildFatJar("${javaAppPath}", "${gradleBuildDirectory}/${project.name}-${project.version}${fatJarClassifierContext}.jar", "$fatJarFilename", hasRunner)
+			buildFatJar("${javaAppPath}", "${gradleBuildDirectory}/${kpProjectName}-${kpProjectVersion}${fatJarClassifierContext}.jar", "$fatJarFilename", hasRunner)
 			
 			if (!"${fatJarPackageType}".toString().equals("jar")) {
 				def orgFatJarFilename = fatJarFilename.replace('.tgz', '.jar').replace('.jgz', '.jar')
@@ -1594,12 +1841,12 @@ apply from: "${commonGradleBuildElementPath}/base/webjar.gradle"
 apply from: "${commonGradleBuildElementPath}/java/publication.gradle"
 ext.fatWebSubContext = "" // $fatWebClassifierContext application-information
 buildFatWebJar {  ->
+	def bfwCreateFatJar = project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")
+	def bfwHasJarPath = project.hasProperty("fatWebJarPathName") && !project.getProperty("fatWebJarPathName").toString().isEmpty()
+	def bfwJarPathVal = bfwHasJarPath ? project.getProperty("fatWebJarPathName") : "web"
 	doFirst {
-		if (project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")) {
-			def fatWebJarPathName = "web"
-			if (project.hasProperty("fatWebJarPathName") && !project.getProperty("fatWebJarPathName").toString().isEmpty()) {
-				fatWebJarPathName = project.getProperty("fatWebJarPathName")
-			}
+		if (bfwCreateFatJar) {
+			def fatWebJarPathName = bfwJarPathVal
 
 			def distWebPath = "${gradleBuildDirectory}/$fatWebJarPathName"
             mkdir "$distWebPath"
@@ -1617,17 +1864,20 @@ buildFatWebJar.dependsOn(kubernetesJar)
  * project validation
  ***************************************************************************************/
 projectValidation {
+	def pvIsNew = project.getProperty('IS_NEW')
+	def pvInitScm = project.hasProperty('initScmForNewProjects') && project.getProperty('initScmForNewProjects')
+	def pvProjectDir = project.projectDir
 	doFirst {
-		if (project.getProperty('IS_NEW')) {
+		if (pvIsNew) {
 			new File(srcKubernetesDirectory).mkdirs()
 
 			// generate git files if necessary
-			if (project.hasProperty('initScmForNewProjects') && project.getProperty('initScmForNewProjects')) {
+			if (pvInitScm) {
 				createGitFiles(true)
 			}
 
 			registerEndMessage("" << NELINE \
-								<< "  To get started, go to " + colorize(HIGHLITE_LEVEL, project.projectDir) + ":" << NELINE \
+								<< "  To get started, go to " + colorize(HIGHLITE_LEVEL, pvProjectDir) + ":" << NELINE \
 								<< "      " + colorize(HIGHLITE_LEVEL, "$startExecutable") + "" << NELINE )
 		}
 	}

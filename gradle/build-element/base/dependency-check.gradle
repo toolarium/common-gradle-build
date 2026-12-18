@@ -140,6 +140,7 @@ dependencyCheckAnalyze {
 		 new File("$dependencyCheckReportPath").mkdirs()
 	}
 
+	def dcHasFilter = project.hasProperty('dependencyCheckReportFilter')
 	doLast {
 		File file = new File("$dependencyCheckReportPath/dependency-check-report.html")
 		if (file.exists()) {
@@ -149,7 +150,7 @@ dependencyCheckAnalyze {
 		File fileJson = new File("$dependencyCheckReportPath/dependency-check-report.json")
 		if (fileJson.exists()) {
 			String[] filter = null;
-			if (project.hasProperty('dependencyCheckReportFilter')) {
+			if (dcHasFilter) {
 				filter = "${dependencyCheckReportFilter}".split(",");
 				for (int i = 0; i<filter.length; i++) {
 					filter[i] = filter[i].trim();

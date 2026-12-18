@@ -1,0 +1,11 @@
+---
+name: example-guideline
+description: <What this guideline covers and when to use it, e.g. "Rules for the organization's event client. Use when sending or consuming events.">
+---
+
+# Example guideline
+
+<!-- Rename this file to SKILL.md to activate it (the setup ignores SKILL.md.example). Rename the folder and the name above (prefix it with the organization, e.g. acme-event-client), write a precise
+     description — only the description is loaded up front, this text when a task matches — or delete this skill. -->
+
+- <Guideline content.>

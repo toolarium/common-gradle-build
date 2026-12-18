@@ -96,9 +96,9 @@ test {
 			def failedTests = result.failedTestCount
 
 			if (failedTests > 0) {
-				printInfo("> Results: " + colorize(HIGHLITE_LEVEL, "${totalTests}") + " tests executed, " + colorize(HIGHLITE_LEVEL, "${successfulTests}") + " successful, " + colorize(HIGHLITE_LEVEL, "${skippedTests}") + " skipped, " + colorize(ERROR_LEVEL, "${failedTests} failed") + ".")
+				printInfo("> Tests: " + colorize(HIGHLITE_LEVEL, "${totalTests}") + " executed, " + colorize(HIGHLITE_LEVEL, "${successfulTests}") + " successful, " + colorize(HIGHLITE_LEVEL, "${skippedTests}") + " skipped, " + colorize(ERROR_LEVEL, "${failedTests} failed") + ".")
 			} else {
-				printInfo("> Results: " + colorize(HIGHLITE_LEVEL, "${totalTests}") + " tests executed, " + colorize(HIGHLITE_LEVEL, "${successfulTests}") + " successful, " + colorize(HIGHLITE_LEVEL, "${skippedTests}") + " skipped, " + colorize(HIGHLITE_LEVEL, "${failedTests}") + " failed.")
+				printInfo("> Tests: " + colorize(HIGHLITE_LEVEL, "${totalTests}") + " executed, " + colorize(HIGHLITE_LEVEL, "${successfulTests}") + " successful, " + colorize(HIGHLITE_LEVEL, "${skippedTests}") + " skipped, " + colorize(HIGHLITE_LEVEL, "${failedTests}") + " failed.")
 			}
 		}
 	}

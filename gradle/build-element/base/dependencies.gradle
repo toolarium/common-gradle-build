@@ -233,11 +233,12 @@ ext.prepareDependenciesJson = { inputFilename, outputFilename ->
  * Verify the direct dependencies
  */
 task verifyDependencies() {
+	def vdConfigurations = project.configurations
 	doFirst {
 		def configurationList = []
 		def implementationList = []
 		def dependencyMap = [:]
-		project.configurations.all {
+		vdConfigurations.each {
 			configurationList.add(it.name)
 
 			try {

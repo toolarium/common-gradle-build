@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quarkus Migration - common-gradle-build</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; line-height: 1.6; max-width: 960px; margin: 0 auto; padding: 2rem; color: #24292e; }
+  h1 { border-bottom: 1px solid #eaecef; padding-bottom: 0.3em; }
+  h2 { border-bottom: 1px solid #eaecef; padding-bottom: 0.3em; margin-top: 1.5em; }
+  h3 { margin-top: 1.2em; }
+  code { background: #f6f8fa; padding: 0.2em 0.4em; border-radius: 3px; font-size: 85%; }
+  pre { background: #f6f8fa; padding: 1em; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #dfe2e5; padding: 6px 13px; text-align: left; }
+  th { background: #f6f8fa; font-weight: 600; }
+  tr:nth-child(even) { background: #f6f8fa; }
+  a { color: #0366d6; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  ul { padding-left: 1.5em; }
+  .back-link { margin-bottom: 1em; }
+  .sister-banner {
+    background: linear-gradient(135deg, #e3f2fd 0%, #e8eaf6 100%);
+    border: 1px solid #90caf9;
+    border-left: 4px solid #1976d2;
+    border-radius: 6px;
+    padding: 1rem 1.3rem;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+  .sister-banner .icon { font-size: 1.5rem; flex-shrink: 0; }
+  .sister-banner strong a { color: #1565c0; text-decoration: none; }
+  .sister-banner strong a:hover { text-decoration: underline; }
+  .sister-banner p { margin: 0; font-size: 0.93rem; color: #37474f; }
+  .github-corner:hover .octo-arm { animation: octocat-wave 560ms ease-in-out; }
+  @keyframes octocat-wave {
+    0%, 100% { transform: rotate(0); }
+    20%, 60% { transform: rotate(-25deg); }
+    40%, 80% { transform: rotate(10deg); }
+  }
+  .github-corner svg { fill: #24292e; color: #fff; position: fixed; top: 0; right: 0; z-index: 10; }
+  @media (max-width: 600px) { .github-corner svg { width: 50px; height: 50px; } }
+
+  @media (prefers-color-scheme: dark) {
+    body { background: #0d1117; color: #e6edf3; }
+    h1, h2 { border-bottom-color: #30363d; }
+    code { background: #1c2128; color: #e6edf3; }
+    pre { background: #161b22; color: #e6edf3; }
+    pre code { color: inherit; }
+    table { border-color: #30363d; }
+    th, td { border-color: #30363d; }
+    th { background: #161b22; }
+    tr:nth-child(even) { background: #161b22; }
+    a { color: #58a6ff; }
+    .sister-banner { background: linear-gradient(135deg, #0d1b2a 0%, #111827 100%); border-color: #1e3a5f; border-left-color: #58a6ff; }
+    .sister-banner strong a { color: #58a6ff; }
+    .sister-banner p { color: #8b949e; }
+    .github-corner svg { fill: #e6edf3; color: #0d1117; }
+  }
+</style>
+</head>
+<body>
+<a href="https://github.com/toolarium/common-gradle-build" class="github-corner" aria-label="View on GitHub">
+  <svg width="70" height="70" viewBox="0 0 250 250" aria-hidden="true">
+    <path d="M0,0 L115,115 L130,115 L142,142 L250,250 L250,0 Z"></path>
+    <path d="M128.3,109.0 C113.8,99.7 119.0,89.6 119.0,89.6 C122.0,82.7 120.5,78.6 120.5,78.6 C119.2,72.0 123.4,76.3 123.4,76.3 C127.3,80.9 125.5,87.3 125.5,87.3 C122.9,97.6 130.6,101.9 134.4,103.2" fill="currentColor" style="transform-origin: 130px 106px;" class="octo-arm"></path>
+    <path d="M115.0,115.0 C114.9,115.1 118.7,116.5 119.8,115.4 L133.7,101.6 C136.9,99.2 139.9,98.4 142.2,98.6 C133.8,88.0 127.5,74.4 143.8,58.0 C148.5,53.4 154.0,51.2 159.7,51.0 C160.3,49.4 163.2,43.6 171.4,40.1 C171.4,40.1 176.1,42.5 178.8,56.2 C183.1,58.6 187.2,61.8 190.9,65.4 C194.5,69.0 197.7,73.2 200.1,77.6 C213.8,80.2 216.3,84.9 216.3,84.9 C212.7,93.1 206.9,96.0 205.4,96.6 C205.1,102.4 203.0,107.8 198.3,112.5 C181.9,128.9 168.3,122.5 157.7,114.1 C157.9,116.9 156.7,120.9 152.7,124.9 L141.0,136.5 C139.8,137.7 141.6,141.9 141.8,141.8 Z" fill="currentColor"></path>
+  </svg>
+</a>
+
+<p class="back-link"><a href="https://github.com/toolarium/common-gradle-build">&larr; Back</a></p>
+
+<h1>Quarkus Migration</h1>
+
+<p>This document describes the Quarkus migration tool in <code>bin/</code>. It migrates Quarkus services built with <a href="https://github.com/toolarium/common-build">common-build</a> / common-gradle-build to a newer Quarkus line (today 3.20 &rarr; 3.40 &rarr; 4.0): it rewrites the mechanical changes and writes a markdown report of what needs a decision or a review. The only input it relies on is the <code>quarkusPluginVersion</code> in the <code>gradle.properties</code> of a service.</p>
+
+<h2>Overview</h2>
+
+<p>Every Java file is a single source file without dependencies, started with the Java source launcher (Java 17+, Java 21 recommended). Nothing has to be built.</p>
+
+<table>
+<thead>
+<tr><th>File</th><th>Purpose</th></tr>
+</thead>
+<tbody>
+<tr><td><code>bin/quarkus-migration.sh</code></td><td>Wrapper for Linux / macOS / Git Bash (LF, executable)</td></tr>
+<tr><td><code>bin/quarkus-migration.bat</code></td><td>Wrapper for Windows (CRLF)</td></tr>
+<tr><td><code>bin/quarkus-migration/QuarkusMigrationLauncher.java</code></td><td>Selects the target line and chains the migrations</td></tr>
+<tr><td><code>bin/quarkus-migration/3.40/QuarkusMigration.java</code></td><td>Migration 3.20 LTS &rarr; 3.40</td></tr>
+<tr><td><code>bin/quarkus-migration/4.0/QuarkusMigration.java</code></td><td>Migration 3.40 LTS &rarr; 4.0</td></tr>
+<tr><td><code>test/quarkus-migration/quarkus-migration-launcher-test.sh</code></td><td>Tests of the launcher and the wrapper</td></tr>
+<tr><td><code>test/quarkus-migration/&lt;line&gt;/quarkus-migration-test.sh</code></td><td>Tests of one migration</td></tr>
+<tr><td><code>test/quarkus-migration/&lt;line&gt;/fixture/</code></td><td>The services before the migration</td></tr>
+<tr><td><code>test/quarkus-migration/&lt;line&gt;/expected/</code></td><td>The services after the migration</td></tr>
+</tbody>
+</table>
+
+<h2>Usage</h2>
+
+<pre><code># dry run to the default line (3.40): nothing is written, the markdown report lists what would change
+bin/quarkus-migration.sh ~/projects
+
+# write the changes up to 4.0 (3.20 services run 3.40 first) and keep the report
+bin/quarkus-migration.sh 4 --apply --report quarkus-migration.md ~/projects</code></pre>
+
+<p>A directory is either a service or a parent directory whose sub directories are services.</p>
+
+<table>
+<thead>
+<tr><th>Argument</th><th>Target</th></tr>
+</thead>
+<tbody>
+<tr><td>none</td><td><code>3.40</code> (<code>DEFAULT_LINE</code> in the launcher)</td></tr>
+<tr><td><code>3.40</code>, <code>4.0</code></td><td>Exactly this line</td></tr>
+<tr><td><code>4</code></td><td>The newest line of this major version (numeric: <code>4.10</code> is newer than <code>4.9</code>)</td></tr>
+<tr><td><code>3.40.1.2</code></td><td>The line <code>3.40</code>, with this exact version (<code>--target 3.40.1.2</code>)</td></tr>
+</tbody>
+</table>
+
+<table>
+<thead>
+<tr><th>Option</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--apply</code></td><td>Write the changes (default: dry run)</td></tr>
+<tr><td><code>--allow-dirty</code></td><td>Migrate services with uncommitted git changes</td></tr>
+<tr><td><code>--report &lt;file&gt;</code></td><td>Write the markdown report to a file</td></tr>
+<tr><td><code>--target &lt;version&gt;</code></td><td>Use this exact Quarkus version</td></tr>
+<tr><td><code>--help</code></td><td>Show the usage and the available migrations</td></tr>
+</tbody>
+</table>
+
+<p>A target without a migration (e.g. <code>5</code>) stops with the available ones. A directory named like a version is passed as <code>./&lt;name&gt;</code>.</p>
+
+<h2>Target Selection</h2>
+
+<p>The launcher reads the <code>quarkusPluginVersion</code> of every service first:</p>
+
+<ul>
+<li><strong>On the target line or newer</strong> &mdash; not migrated, the summary says <em>already on Quarkus &hellip;, nothing to migrate</em>.</li>
+<li><strong>Older</strong> &mdash; runs every available migration above its version up to the target, one after the other. A 3.20 service with target <code>4</code> runs 3.40 and then 4.0, a 3.40 service only 4.0.</li>
+<li><strong>Older than the rules of a migration</strong> (e.g. 3.6.9 for the 3.40 migration, whose rules start at 3.20) &mdash; migrated with a warning in the report to review the changes in between by hand.</li>
+</ul>
+
+<p>With <code>--apply</code> the uncommitted git changes are checked once before the first migration (<code>--allow-dirty</code> overrides), the migrations then write one after the other; the whole chain ends up as one reviewable change. A dry run of a chain applies the earlier migrations to a temporary copy of the service, so the later ones report on the migrated state. A failing migration stops the later ones.</p>
+
+<table>
+<thead>
+<tr><th>Line</th><th>Rules from</th><th>Default version</th><th>Reference</th></tr>
+</thead>
+<tbody>
+<tr><td><code>3.40</code></td><td>3.20 LTS</td><td><code>3.40.2.1</code></td><td>Quarkus migration guides 3.21 &hellip; 3.40, security release 3.40.2.1</td></tr>
+<tr><td><code>4.0</code></td><td>3.40 LTS</td><td><code>4.0.2.1</code></td><td>Quarkus migration guide 4.0, security release 4.0.2.1</td></tr>
+</tbody>
+</table>
+
+<p>See the <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guides">Quarkus migration guides</a>. Quarkus 4 needs Gradle 9.6 or newer.</p>
+
+<h3>Organization Libraries (4.0)</h3>
+
+<p>An organization&rsquo;s own libraries must be released for Quarkus 4 (Jackson 3, Hibernate ORM 8, Java 21) before a service which uses them can move. The 4.0 migration takes the <code>projectGroupId</code> of the service from its <code>gradle.properties</code> and reports every dependency of this group:</p>
+
+<pre><code>projectGroupId           = com.example</code></pre>
+
+<p>The group includes its sub groups (<code>com.example</code> matches <code>com.example.platform:example-client</code>), a name prefix does not (<code>com.example</code> does not match <code>com.exampleother:other-client</code>). A service without <code>projectGroupId</code> gets no such check. Libraries of a sibling group (e.g. <code>com.example.platform</code> for a service in <code>com.example.shop</code>) are not reported.</p>
+
+<h2>What a Migration Does</h2>
+
+<ul>
+<li><strong>Rewrites</strong> the mechanical changes and keeps charset (UTF-8 / ISO-8859-1) and line endings. Properties are rewritten also on profiles, named datasources and commented entries.
+  <ul>
+  <li><strong>3.40</strong> &mdash; <code>quarkusPluginVersion</code>, the renamed artifacts (<code>quarkus-junit5*</code> &rarr; <code>quarkus-junit*</code>, <code>hibernate-jpamodelgen</code>, <code>lz4-java</code>, Panache Next), the renamed or removed properties (<code>database.generation</code> &rarr; <code>schema-management.*</code>, <code>*.enable</code> &rarr; <code>*.enabled</code>, <code>quarkus.http.cors</code>, <code>jdbc.enable-metrics</code>, <code>quarkus.https.*</code>, <code>native-image-profile</code>) and moved classes (<code>InjectMock</code>, TLS providers).</li>
+  <li><strong>4.0</strong> &mdash; <code>quarkusPluginVersion</code>, the artifacts whose relocations are dropped (<code>quarkus-junit5*</code>, <code>quarkus-webjars-locator</code>, Panache Next, &hellip;), the Jackson 3 group ids and packages (<code>com.fasterxml.jackson.core|databind</code> &rarr; <code>tools.jackson.*</code>, <code>JsonProcessingException</code> &rarr; <code>JacksonException</code>; <code>com.fasterxml.jackson.annotation</code> stays), the removed properties with a direct replacement (<code>quarkus.package.*</code> &rarr; <code>quarkus.package.jar.*</code>, <code>*.async</code> &rarr; <code>*.async.enabled</code>, Hibernate ORM <code>fetch.*</code>, <code>pkce-secret</code> &rarr; <code>state-secret</code>, <code>quarkus.mailer.ssl</code> &rarr; <code>tls</code>, &hellip;) and moved classes (Micrometer <code>prometheusmetrics</code>, Quarkus Data <code>record</code>).</li>
+  </ul>
+</li>
+<li><strong>Reports</strong> what needs a decision as <em>Action required</em> and the behaviour changes to review as <em>To check</em>. File paths in the report always use <code>/</code>, on every platform.</li>
+<li><strong>Skips</strong> a service on the target line or newer, and with <code>--apply</code> a service with uncommitted git changes. A rerun changes nothing.</li>
+</ul>
+
+<p>The rewrite does not replace the review: build every service with <code>cb</code> afterwards and work through the report.</p>
+
+<h2>Adding a Migration</h2>
+
+<p>A new migration gets its own directory <code>bin/quarkus-migration/&lt;line&gt;/</code> with a <code>QuarkusMigration.java</code> (constants <code>SOURCE_LINE</code>, <code>TARGET_LINE</code>, <code>DEFAULT_TARGET_VERSION</code>), and its tests in <code>test/quarkus-migration/&lt;line&gt;/</code>. The launcher finds it without any change; the default target changes only when <code>DEFAULT_LINE</code> in the launcher is raised. Keep <code>DEFAULT_LINE</code> and <code>DEFAULT_TARGET_VERSION</code> in step with <code>defaultQuarkusPluginVersion</code> in <code>gradle/build-element/base/defaults.gradle</code>.</p>
+
+<h2>Tests</h2>
+
+<pre><code>bash test/quarkus-migration/quarkus-migration-launcher-test.sh   # target selection, version check, chaining, the wrapper
+bash test/quarkus-migration/3.40/quarkus-migration-test.sh       # the 3.40 migration
+bash test/quarkus-migration/4.0/quarkus-migration-test.sh        # the 4.0 migration</code></pre>
+
+<p>The suites also run as part of <code>bash test/template/run-all-tests.sh</code> (skipped without Java 17+). The scripts find the tool relative to their own location (<code>../../bin</code>), so the <code>bin/</code> and <code>test/</code> layout must be kept. They need <code>bash</code>, <code>java</code> (or <code>JAVA_HOME</code>) and, for the uncommitted changes test, <code>git</code>.</p>
+
+<p><code>fixture/</code> and <code>expected/</code> are compared byte by byte (ISO-8859-1 files, CRLF and LF line endings): they are excluded from line ending conversion in <code>.gitattributes</code> (<code>-text</code>).</p>
+
+<h2>See Also</h2>
+
+<ul>
+<li><a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guides">Quarkus migration guides</a> &mdash; the upstream migration notes per release</li>
+<li><a href="https://github.com/toolarium/common-build">common-build</a> &mdash; toolchain and package management</li>
+<li><a href="index.html">common-gradle-build</a> &mdash; back to main documentation</li>
+</ul>
+
+</body>
+</html>

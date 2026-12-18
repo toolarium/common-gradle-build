@@ -1,0 +1,13 @@
+#########################################################################
+#
+# Additional Claude Code permission rules of the organization
+#
+# One rule per line: <list> <rule>, where <list> is deny or ask.
+# Other lists (e.g. allow) are ignored: the organization can tighten the
+# generic setup, never loosen it.
+#
+#########################################################################
+
+# examples:
+# deny Bash(kubectl delete *)
+# ask Bash(docker push *)

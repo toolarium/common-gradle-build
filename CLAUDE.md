@@ -53,6 +53,7 @@ Scaffolding templates (~90 files) for new projects: build files, Dockerfiles, Ku
   }
   ```
 - **Extract repeated string literals into constants** defined at the top of the file. Use a prefix matching the file's domain (e.g., `VS_` for vulnerability-scanner). Never hardcode severity labels, display tags, scan labels, or map definitions inline — reference the constant instead.
+- **All generated/temporary files must go inside the `build/` directory** — never write files to the project root. If a plugin creates files in the root, clean them up in `doLast`. The project root validation rejects unknown files.
 - Properties are set via `setCommonGradleDefaultPropertyIfNull()` — check `defaults.gradle` for available defaults.
 - Environment variable overrides: `COMMON_GRADLE_BUILD_CACHE`, `COMMON_GRADLE_BUILD_URL`, `COMMON_GRADLE_BUILD_HOME`, `CB_CUSTOM_CONFIG_VERSION`.
 - Organization-specific overrides live in `~/.common-build/conf/` with URL-based routing per git remote.
@@ -62,6 +63,7 @@ Scaffolding templates (~90 files) for new projects: build files, Dockerfiles, Ku
 
 ## Working with This Codebase
 
+- **NEVER modify `CHANGELOG.md` without explicit user request.** The changelog is manually curated by the user. Never overwrite, reformat, expand, or reword existing changelog entries. When asked to update the changelog, only add new entries — never touch existing ones.
 - When editing gradle scripts, preserve the `apply from:` URL-based inclusion pattern.
 - The `VERSION` file contains the version (`major.number`, `minor.number`, `revision.number`, `qualifier`).
 - Do not introduce dependencies on Gradle plugins that would require a `buildscript` block in consumer projects — keep everything script-based.
@@ -128,6 +130,14 @@ Scaffolding templates (~90 files) for new projects: build files, Dockerfiles, Ku
 - Use `grep -qF --` for pattern matching to handle patterns starting with `-`.
 - Use `printf '%s\n'` (not `echo`) when creating test files with backslashes to avoid shell-dependent escape interpretation.
 - Run with: `bash test/template/quarkus/toolarium-java-runner-test.sh`, `bash test/template/quarkus/cb-meminfo-test.sh`, and `bash test/template/nodejs/apply-subpath-test.sh`.
+- Quarkus migration tool tests live in `test/quarkus-migration/` (`quarkus-migration-launcher-test.sh`, `3.40/` and `4.0/quarkus-migration-test.sh`). They need Java 17+ (`JAVA_HOME`), find the tool via `../../bin`, and compare `fixture/` against `expected/` byte by byte. Those directories are `-text` in `.gitattributes`, so never let git or an editor convert their line endings.
+
+## Quarkus Migration Tool (`bin/`)
+
+- `bin/quarkus-migration.sh` / `.bat` wrap `bin/quarkus-migration/QuarkusMigrationLauncher.java`, which chains the per-line migrations `bin/quarkus-migration/<line>/QuarkusMigration.java` (single-file Java source launcher, no dependencies, no build). See `docs/quarkus-migration.md`.
+- Script headers (`.sh` with `#`, `.bat` with `::`): separator, file name, GPL copyright block, separator, script-specific description/usage, separator, two blank lines. Java sources use the `.gradle` file header.
+- Report output must be platform-independent: file paths go through `reportPath()` (always `/`), and stdout is UTF-8 (`-Dstdout.encoding=UTF-8` in the `.sh` wrapper, in the launcher's child processes and in the tests).
+- Keep `DEFAULT_LINE` (launcher) and `DEFAULT_TARGET_VERSION` (each migration) in step with `defaultQuarkusPluginVersion` in `defaults.gradle`.
 
 ## Testing Project Type (Playwright)
 

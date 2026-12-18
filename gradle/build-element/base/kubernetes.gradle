@@ -127,10 +127,12 @@ ext.downloadAndReplace = { inputFileUrl, destFile, namespace ->
 task kubernetesApplicationConfig() {
 	group = 'Build'
 	description = 'Creates kubernetes application configuration'
-	onlyIf { return project.hasProperty("createApplicationConfigFile") && project.getProperty("createApplicationConfigFile") }
-	
+	def doCreateAppConfig = project.hasProperty("createApplicationConfigFile") && project.getProperty("createApplicationConfigFile")
+	def hasKustomize = project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')
+	onlyIf { return doCreateAppConfig }
+
 	doFirst {
-		if (project.hasProperty('kustomizeSupport') && project.getProperty('kustomizeSupport')) {
+		if (hasKustomize) {
 			new File("$gradleBuildDirectory/${kustomizeConfigurationPathname}").mkdirs()
 			new File("$kustomizeConfigurationPath").mkdirs()
 			new File("$kustomizeConfigurationPath/$kustomizeBaseServicesConfigurationPath").mkdirs()
@@ -159,12 +161,20 @@ task kubernetesConfiguration() {
 	group = 'Build'
 	description = 'Creates kubernetes configuration'
 	dependsOn kubernetesApplicationConfig
-	onlyIf { return project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport') }
+	def hasK8sSupport = project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport')
+	onlyIf { return hasK8sSupport }
 
 	def supportProjectKubernetesTemplate=project.hasProperty('kubernetesProjectConfiguration') && project.getProperty('kubernetesProjectConfiguration')
+	def k8sHasTemplateList = project.hasProperty('kubernetesSupportProjectTemplateList') && project.getProperty('kubernetesSupportProjectTemplateList') && project.hasProperty('allowedKubernetesTemplateProjects')
+	def k8sIsRelease = "true".equalsIgnoreCase("" + project.getProperty('isReleaseVersion'))
+	def k8sProjectExt = project.ext
+	def k8sSnapTagPrefix = project.getProperty('dockerSnapshotTagPrefix')
+	def k8sRelTagPrefix = project.getProperty('dockerTagPrefix')
+	def k8sProjectVersion = project.version
+	def k8sRootName = rootProject.name
 
 	doFirst {
-		if (project.hasProperty('kubernetesSupportProjectTemplateList') && project.getProperty('kubernetesSupportProjectTemplateList') && project.hasProperty('allowedKubernetesTemplateProjects')) {
+		if (k8sHasTemplateList) {
 			def allowedKubernetesTemplateProjectList = new ArrayList(Arrays.asList(allowedKubernetesTemplateProjects.split(", ")))
 			if (allowedKubernetesTemplateProjectList!=null && !allowedKubernetesTemplateProjectList.isEmpty() && !allowedKubernetesTemplateProjectList.contains("${rootProject.name}".toString())) {
 				supportProjectKubernetesTemplate = false
@@ -172,7 +182,7 @@ task kubernetesConfiguration() {
 				def localFileExist=new File("${srcKubernetesDirectory}/${kubernetesFileTemplateName}").exists()
 				if (localFileExist) {
 					printWarn("This project is not allowed to have own file " +colorize(HIGHLITE_LEVEL, "${srcKubernetesDirectory}/${kubernetesFileTemplateName}") + "!")
-					if ("true".equalsIgnoreCase("" + project.getProperty('isReleaseVersion'))) {
+					if (k8sIsRelease) {
 						addError("Found not supported own kuberntes file ${srcKubernetesDirectory}/${kubernetesFileTemplateName}!")
 					}
 				}
@@ -184,16 +194,16 @@ task kubernetesConfiguration() {
 		doLast {
 			// add docker prefix tag
 			def dockerTagPrefix = ""
-			if (project.ext.isSnapshotVersion) {
-				dockerTagPrefix = project.getProperty('dockerSnapshotTagPrefix')
+			if (k8sProjectExt.isSnapshotVersion) {
+				dockerTagPrefix = k8sSnapTagPrefix
 			} else {
-				dockerTagPrefix = project.getProperty('dockerTagPrefix')
+				dockerTagPrefix = k8sRelTagPrefix
 			}
 			dockerTagPrefix = "$dockerTagPrefix".toString().trim()
 			if (!dockerTagPrefix.toString().isEmpty()) {
 				dockerTagPrefix = "${dockerTagPrefix}/"
 			}
-			setCommonGradleDefaultPropertyIfNull("kubernetesDockerImage", "${dockerTagPrefix}${rootProject.name}:${project.version}")
+			setCommonGradleDefaultPropertyIfNull("kubernetesDockerImage", "${dockerTagPrefix}${k8sRootName}:${k8sProjectVersion}")
 			new File("$kubernetesConfigurationProjctPath").mkdirs()
 			
 			def count = 0
@@ -225,7 +235,7 @@ if (new File(srcKubernetesDirectory).exists()) {
 			new File("$kubernetesConfigurationElementsPath").mkdirs()
 
 			// workaround: manipulate the template path to use the same search / replace functionality
-			def backupTemplatePath = project.getProperty('commonGradleTemplatePath')
+			def backupTemplatePath = commonGradleTemplatePath
 			setCommonGradleProperty('commonGradleTemplatePath', "$srcKubernetesDirectory")
 
 			def kubernetesFilename="${rootProject.name}-kubernetes.yaml"
@@ -303,7 +313,8 @@ task kubernetesJar(type: Jar, dependsOn: ['kubernetesConfiguration', 'prepareToo
 	group = 'Build'
     duplicatesStrategy = 'exclude' // work around, currendly don't work "$duplicatesStrategy"
 	description = 'Assembles the kubernetes configuration into a jar file'
-	onlyIf { return project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport') }
+	def hasK8sSupportJar = project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport')
+	onlyIf { return hasK8sSupportJar }
 
 	into "kubernetes", {
 		from "${kubernetesConfigurationPath}"
@@ -344,6 +355,14 @@ task kubernetesJar(type: Jar, dependsOn: ['kubernetesConfiguration', 'prepareToo
 		}
 	}
 
+	// include CycloneDX SBOM if enabled
+	if (project.hasProperty('cyclonedxIncludeInKubernetesJar') && project.getProperty('cyclonedxIncludeInKubernetesJar')
+		&& project.hasProperty('cyclonedxOutputDirectory')) {
+		into 'sbom', {
+			from project.getProperty('cyclonedxOutputDirectory')
+		}
+	}
+
 	archiveClassifier = 'kubernetes'
 
 	// define proper manifest
@@ -358,8 +377,9 @@ task kubernetesJar(type: Jar, dependsOn: ['kubernetesConfiguration', 'prepareToo
 					'Build-OS'			   	: "${System.properties['os.name']} (${System.properties['os.version']}), ${System.properties['os.arch']}"
 	}
 
+	def showArtefactsK8s = project.hasProperty('showCreatedArtefacts') && project.getProperty('showCreatedArtefacts')
 	doLast {
-		if (project.hasProperty('showCreatedArtefacts') && project.getProperty('showCreatedArtefacts')) {
+		if (showArtefactsK8s) {
 			// jar.archiveFileName
 			def filename = prepareFilename(jar.archiveFile.get().asFile.path)
 			printInfo("> Created package " + colorize(HIGHLITE_LEVEL, filename) + ".")

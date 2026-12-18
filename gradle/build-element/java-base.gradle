@@ -90,7 +90,7 @@ configurations {
  }
 
 // modify the scope of api depdenency: workaround
-publishing.publications.all {
+publishing.publications.configureEach {
     pom.withXml {
         asNode().dependencies.'*'.findAll() {
             it.scope.text() == 'runtime' && project.configurations.api.allDependencies.find { dep ->
@@ -104,25 +104,27 @@ publishing.publications.all {
 /***************************************************************************************
  * artefacts
  ***************************************************************************************/
-artifacts {
-	if (project.hasProperty('createJar') && project.getProperty('createJar')) {
-		archives jar
-	}
-	
-	if (project.hasProperty('createSourceJar') && project.getProperty('createSourceJar')) {
-		archives sourcesJar
-	}
-	
-	if (project.hasProperty('createJavadocJar') && project.getProperty('createJavadocJar')) {
-		archives javadocJar
-	}
-	
-	if (project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport')) {
-		archives kubernetesJar
-	}
+if (cgbGradleMajor < 10) {
+	artifacts {
+		if (project.hasProperty('createJar') && project.getProperty('createJar')) {
+			archives jar
+		}
 
-	if (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) {
-		archives customJar
+		if (project.hasProperty('createSourceJar') && project.getProperty('createSourceJar')) {
+			archives sourcesJar
+		}
+
+		if (project.hasProperty('createJavadocJar') && project.getProperty('createJavadocJar')) {
+			archives javadocJar
+		}
+
+		if (project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport')) {
+			archives kubernetesJar
+		}
+
+		if (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) {
+			archives customJar
+		}
 	}
 }
 

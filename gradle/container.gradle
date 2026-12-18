@@ -94,7 +94,8 @@ task customJar(type: Jar) { jar ->
 	group = 'Build'
 	duplicatesStrategy = 'exclude' // work around, currendly don't work "$duplicatesStrategy"
 	description = 'Assembles the kubernetes configuration into a jar file'
-	onlyIf { return (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) }
+	def doCreateCustomJar = project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")
+	onlyIf { return doCreateCustomJar }
 	dependsOn htmlDependencyReport, dependencyReport
 	
 	// define proper manifest
@@ -139,13 +140,15 @@ if (new File("${srcKubernetesDirectory}").exists()) {
 	/***************************************************************************************
 	 * artefacts
 	 ***************************************************************************************/
-	artifacts {
-		archives kubernetesJar
-	}
-	
-	if (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) {
+	if (cgbGradleMajor < 10) {
 		artifacts {
-			archives customJar
+			archives kubernetesJar
+		}
+
+		if (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) {
+			artifacts {
+				archives customJar
+			}
 		}
 	}
 	
@@ -158,10 +161,12 @@ if (new File("${srcKubernetesDirectory}").exists()) {
 	/***************************************************************************************
 	 * artefacts
 	 ***************************************************************************************/
-	artifacts {
-		archives customJar
+	if (cgbGradleMajor < 10) {
+		artifacts {
+			archives customJar
+		}
 	}
-	
+
 } else {
 	apply from: "${commonGradleBuildElementPath}/java/supported-repositories.gradle"
 
@@ -242,8 +247,11 @@ dockerBuild.dependsOn copyLibs
  * project validation
  ***************************************************************************************/
 projectValidation {
+	def pvIsNew = project.getProperty('IS_NEW')
+	def pvInitScm = project.hasProperty('initScmForNewProjects') && project.getProperty('initScmForNewProjects')
+	def pvProjectDir = project.projectDir
 	doFirst {
-		if (project.getProperty('IS_NEW')) {
+		if (pvIsNew) {
 			new File(srcDockerDirectory).mkdirs()
 			new File(srcKubernetesDirectory).mkdirs()
 			
@@ -251,12 +259,12 @@ projectValidation {
 			createFileFromTemplate("$dockerIgnoreFile", getTemplateFile('dockerignore.template'))
 		
 			// generate git files if necessary
-			if (project.hasProperty('initScmForNewProjects') && project.getProperty('initScmForNewProjects')) {
+			if (pvInitScm) {
 				createGitFiles(true)
 			}
 
 			registerEndMessage("" << NELINE \
-								<< "  To get started, go to " + colorize(HIGHLITE_LEVEL, project.projectDir) + ":" << NELINE \
+								<< "  To get started, go to " + colorize(HIGHLITE_LEVEL, pvProjectDir) + ":" << NELINE \
 								<< "      " + colorize(HIGHLITE_LEVEL, "$startExecutable") + "" << NELINE )
 		}
 	}

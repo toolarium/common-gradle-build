@@ -24,7 +24,7 @@
  * java-app defaults
  ***************************************************************************************/
 if ("$quarkusPluginVersion".toString().equals("3.20.6")) {
-    configurations.all {
+    configurations.configureEach {
         resolutionStrategy {
             force 'com.fasterxml.jackson.core:jackson-core:2.18.11'
             force 'com.fasterxml.jackson.core:jackson-databind:2.18.11'
@@ -41,7 +41,7 @@ if ("$quarkusPluginVersion".toString().equals("3.20.6")) {
 }
 
 if ("$quarkusPluginVersion".toString().equals("3.20.6.2")) {
-    configurations.all {
+    configurations.configureEach {
 	    resolutionStrategy {
 		    force 'com.fasterxml.jackson.core:jackson-core:2.18.11'
 		    force 'com.fasterxml.jackson.core:jackson-databind:2.18.11'
@@ -64,7 +64,7 @@ if ("$quarkusPluginVersion".toString().equals("3.20.6.2")) {
  * Security: pin dependency minor lines to latest known-safe patch versions.
  * Update these versions when new patches are released.
  ***************************************************************************************/
-configurations.all {
+configurations.configureEach {
     resolutionStrategy.eachDependency { DependencyResolveDetails details ->
         // jackson-core: pin each active minor line to latest patch
         if (details.requested.group == 'com.fasterxml.jackson.core' && details.requested.name == 'jackson-core') {

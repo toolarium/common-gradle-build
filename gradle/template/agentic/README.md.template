@@ -1,0 +1,64 @@
+# Agentic configuration of the organization
+
+This folder is the organization layer of [toolarium-agentic-engineering](https://github.com/toolarium/toolarium-agentic-engineering).
+It applies to every project whose git remote matches this organization config in `.cb-custom-config`. It can only add
+to the generic setup, never weaken it.
+
+Nothing of this folder is installed into Claude Code: the toolarium hooks resolve the project's organization config at
+the start of every session (`cb --setenv` in the project folder, `$CB_CUSTOM_RUNTIME_CONFIG_PATH/agentic`). Commit
+and push a change; projects of the organization pick it up in their next Claude Code session.
+
+| File / folder | Purpose |
+|---|---|
+| `rules.md` | Short organization rules, added to the context of every session of the organization's projects — keep it lean |
+| `definition-of-done.md` | The organization's Definition of Done, added to every session after `rules.md`; adds to the agent part of the generic rules, projects add their own in `AGENTS.md`. See [Human roles and agent support](https://github.com/toolarium/toolarium-agentic-engineering/blob/main/docs/practices/human-roles-and-agent-support.md) |
+| `permissions.txt` | Additional permission rules, one per line: `deny <rule>` or `ask <rule>` (no `allow`). Exception to the above: merged into `~/.claude/settings.json` by `cb --install agentic-engineering`, combined with the rules of all organization configs found, so they apply in every project. Re-run the setup after a change |
+| `skills/<name>/SKILL.md` | Organization guidelines, listed with their `description` at session start and read only when a task needs them; prefix names with the organization. Start from `skills/example-guideline/SKILL.md.example` |
+| `project-types/<type>.txt` | Organization skills relevant for a project type (`projectType` in gradle.properties); `include <type>` reuses a list |
+| `hooks.json` | Organization hooks, same format as `hooks` in Claude Code's `settings.json` (events `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`); run by the toolarium `organization-hooks` dispatcher. Commands must reference their scripts through `${AGENTIC_ORGANIZATION_DIR}` (scripts e.g. in `hooks/`). Start from `hooks.json.example` and rename it to `hooks.json` |
+
+All files are optional; remove what you don't need.
+
+## Data privacy
+
+Protected words (e.g. customer names) are replaced by tokens before Claude sees them. The files live in the `conf/`
+folder of this organization config, next to `agentic/`:
+
+| File | Purpose |
+|---|---|
+| `conf/custom-data-protection-words.txt` | One word or phrase per line, `#` starts a comment; combined with the project's own `conf/custom-data-protection-words.txt` (and with the general config's, see below). Start from `conf/custom-data-protection-words.txt.example` and rename it |
+| `conf/custom-data-protection-key.txt` | Optional secret key on one line, gives all members the same tokens. It is a secret: add it only if access to this repository is restricted. Without it, every user gets a local key |
+
+Claude is denied reading and editing both files; maintain them yourself.
+
+## Inheriting a general config and keeping the deny/ask rules up to date
+
+Several organizations can share a general config: a git repository with the same layout (`agentic/`, `conf/`). Its
+rules, skills, project types, hooks, deny/ask rules and data-privacy files are combined with this organization's;
+this organization wins on skill names and on the data-privacy key. cb doesn't fetch it, so this organization
+fetches it into `parent/` after each update check. Fill in the existing `customConfigUpdateEnd` in `bin/cb-custom.sh`:
+
+```bash
+customConfigUpdateEnd() {
+	agenticBin="$CB_HOME/current/agentic-engineering/bin"
+	[ -f "$agenticBin/agentic-parent-update.sh" ] && bash "$agenticBin/agentic-parent-update.sh" "https://git.example.com/group/general-config.git"
+	[ -f "$agenticBin/agentic-setup.sh" ] && bash "$agenticBin/agentic-setup.sh"
+	return 0
+}
+```
+
+and `:CUSTOM_CONFIG_UPDATE_END` in `bin/cb-custom.bat`:
+
+```bat
+:CUSTOM_CONFIG_UPDATE_END
+set "AGENTIC_BIN=%CB_HOME%\current\agentic-engineering\bin"
+if exist "%AGENTIC_BIN%\agentic-parent-update.bat" call "%AGENTIC_BIN%\agentic-parent-update.bat" https://git.example.com/group/general-config.git
+if exist "%AGENTIC_BIN%\agentic-setup.bat" call "%AGENTIC_BIN%\agentic-setup.bat"
+goto CUSTOM_END
+```
+
+Without a general config, leave out the `agentic-parent-update` line; the setup line applies changed deny/ask rules
+right away.
+
+See the [organization layer documentation](https://github.com/toolarium/toolarium-agentic-engineering/blob/main/docs/organization-layer.md)
+and [data privacy](https://github.com/toolarium/toolarium-agentic-engineering#data-privacy).

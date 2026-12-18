@@ -107,8 +107,9 @@ task customJar(type: Jar) { jar ->
 	group = 'Build'
 	duplicatesStrategy = 'exclude' // work around, currendly don't work "$duplicatesStrategy"
 	description = 'Assembles the kubernetes configuration into a jar file'
-	onlyIf { return (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) }
-	
+	def doCreateCustomJarNode = project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")
+	onlyIf { return doCreateCustomJarNode }
+
 	// define proper manifest
 	manifest {
 		attributes 	'Specification-Title'   : rootProject.name,
@@ -160,13 +161,15 @@ addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/.env")
 /***************************************************************************************
  * artefacts
  ***************************************************************************************/
-artifacts {
-	if (project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport')) {
-		archives kubernetesJar
-	}	
-	
-	if (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().trim().equalsIgnoreCase("true")) {
-		archives customJar
+if (cgbGradleMajor < 10) {
+	artifacts {
+		if (project.hasProperty('kubernetesSupport') && project.getProperty('kubernetesSupport')) {
+			archives kubernetesJar
+		}
+
+		if (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().trim().equalsIgnoreCase("true")) {
+			archives customJar
+		}
 	}
 }
 
@@ -242,8 +245,9 @@ if (!project.getProperty('IS_NEW')) {
 		description = 'Switch fund message off'
 		args = ['config', 'set', 'fund', "$nodeFundMessage", '--global']
 		
+		def fundMsgEnabled = project.getProperty('nodeFundMessage')
 		doFirst {
-			if (project.getProperty('nodeFundMessage')) {
+			if (fundMsgEnabled) {
 				printInfo("> Enable npm fund message.")
 			} else {
 				printInfo("> Disable npm fund message.")
@@ -383,14 +387,19 @@ dockerBuild {  ->
 
 // support fat-jar
 buildFatWebJar {  ->
+	def njCreateFatJar = project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")
+	def njHasClassifier = project.hasProperty("fatWebClassifierContext") && !project.getProperty("fatWebClassifierContext").toString().isEmpty()
+	def njClassifierVal = njHasClassifier ? project.getProperty("fatWebClassifierContext") : ""
+	def njProjName = project.name
+	def njProjVersion = project.version
 	doLast {
-		if (project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")) {
+		if (njCreateFatJar) {
 			def fatWebClassifierContext = ""
-			if (project.hasProperty("fatWebClassifierContext") && !project.getProperty("fatWebClassifierContext").toString().isEmpty()) {
-				fatWebClassifierContext = "-" + project.getProperty("fatWebClassifierContext")
+			if (njHasClassifier) {
+				fatWebClassifierContext = "-" + njClassifierVal
 			}
-			def fatWebFilename = "${gradleBuildDirectory}/libs/${project.name}-${project.version}${fatWebClassifierContext}.jar"
-			copyFile(fatWebFilename, "${gradleDistributionDirectory}/${project.name}-${project.version}${fatWebClassifierContext}.jar", true)
+			def fatWebFilename = "${gradleBuildDirectory}/libs/${njProjName}-${njProjVersion}${fatWebClassifierContext}.jar"
+			copyFile(fatWebFilename, "${gradleDistributionDirectory}/${njProjName}-${njProjVersion}${fatWebClassifierContext}.jar", true)
 		}
 	}
 }
@@ -458,8 +467,9 @@ task distJar(type: Jar, dependsOn: build) { jar ->
 					'Build-OS'			   	: "${System.properties['os.name']} (${System.properties['os.version']}), ${System.properties['os.arch']}"
 	}
 
+	def showArtefactsNode = project.hasProperty('showCreatedArtefacts') && project.getProperty('showCreatedArtefacts')
 	doLast {
-		if (project.hasProperty('showCreatedArtefacts') && project.getProperty('showCreatedArtefacts')) {
+		if (showArtefactsNode) {
 			// jar.archiveFileName
 			def filename = prepareFilename(jar.archiveFile.get().asFile.path)
 			printInfo("> Created package " + colorize(HIGHLITE_LEVEL, filename) + ".")
@@ -505,8 +515,13 @@ ext.parseNpmDependencyVersion = { versionFile="$rootDirectory/package.json", pac
  * project validation
  ***************************************************************************************/
 projectValidation {
+	def pvExt = project.ext
+	def pvHasCreateCustomJar = project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")
+	def pvHasRuntimeUrlPathOrg = project.hasProperty("runtimeUrlPathOrg")
+	def pvHasDockerSubPathOrg = project.hasProperty("dockerSubPathAccessOrg")
+	def pvHasFatWebSubCtxOrg = project.hasProperty("fatWebSubContextOrg")
 	doFirst {
-		try { 
+		try {
 			def stdout = new StringBuilder()
 			def exitStatus = execCommand("node --version", -1, stdout, stdout)
 			if (exitStatus==0) {
@@ -514,7 +529,7 @@ projectValidation {
 				if (nodeVersion.length() > 1 && nodeVersion.startsWith("v")) {
 					nodeVersion = nodeVersion.substring(1).trim()
 				}
-				project.ext.set("resolvedNodeVersion", nodeVersion)
+				pvExt.set("resolvedNodeVersion", nodeVersion)
 				printInfo("> " + colorize(HIGHLITE_LEVEL, "Node") + " version " + colorize(HIGHLITE_LEVEL, nodeVersion) + ".");
 			}
 		} catch(Exception e) {
@@ -525,7 +540,7 @@ projectValidation {
 			def exitStatus = execCommand("npm --version", -1, stdout, stdout)
 			if (exitStatus==0) {
 				def npmVersion = stdout.toString().replaceAll("\\r?\\n", "").trim()
-				project.ext.set("resolvedNpmVersion", npmVersion)
+				pvExt.set("resolvedNpmVersion", npmVersion)
 			}
 		} catch(Exception e) {
 			// NOP
@@ -533,7 +548,7 @@ projectValidation {
 
 		printInfo("> Web path: " + colorize(HIGHLITE_LEVEL, kubernetesUrlPath) + ", container path " + colorize(HIGHLITE_LEVEL, dockerSubPathAccess) + ".")
 		if (!"$kubernetesUrlPath".toString().equals("$runtimeUrlPath".toString())) {
-			if (project.hasProperty('createCustomJar') && project.getProperty('createCustomJar').toString().equalsIgnoreCase("true")) {
+			if (pvHasCreateCustomJar) {
 				printInfo("> Sub-Path: " + colorize(HIGHLITE_LEVEL, runtimeUrlPath) + ", fat-jar path " + colorize(HIGHLITE_LEVEL, fatWebSubContext) + ".")
 			} else {
 				printInfo("> Sub-Path: " + colorize(HIGHLITE_LEVEL, runtimeUrlPath) + ".")
@@ -543,15 +558,15 @@ projectValidation {
 		//if (project.hasProperty("kubernetesUrlPathOrg") && project.hasProperty("kubernetesUrlPath") && !"${kubernetesUrlPathOrg}".toString().equals("${kubernetesUrlPath}".toString())) {
 		//	printWarn("Please remove the " + colorize(HIGHLITE_LEVEL, "kubernetesUrlPath") + colorize(WARN_LEVEL, " from") + colorize(HIGHLITE_LEVEL, "gradle.properties") + colorize(WARN_LEVEL, ", it's redundant!"))
 		//}
-		if (project.hasProperty("runtimeUrlPathOrg") && trimSlahes("${runtimeUrlPathOrg}").toString().trim().equals(trimSlahes("${kubernetesUrlPath}".toString().trim()))) {
+		if (pvHasRuntimeUrlPathOrg && trimSlahes("${runtimeUrlPathOrg}").toString().trim().equals(trimSlahes("${kubernetesUrlPath}".toString().trim()))) {
 			printWarn("Please remove the " + colorize(HIGHLITE_LEVEL, "runtimeUrlPath") + colorize(WARN_LEVEL, " from ") + colorize(HIGHLITE_LEVEL, "gradle.properties") + colorize(WARN_LEVEL, ", it's redundant!"))
 		}
-		if (project.hasProperty("dockerSubPathAccessOrg") && trimSlahes("${dockerSubPathAccessOrg}").toString().trim().equals(trimSlahes("${kubernetesUrlPath}".toString().trim()))) {
+		if (pvHasDockerSubPathOrg && trimSlahes("${dockerSubPathAccessOrg}").toString().trim().equals(trimSlahes("${kubernetesUrlPath}".toString().trim()))) {
 			printWarn("Please remove the " + colorize(HIGHLITE_LEVEL, "dockerSubPathAccess") + colorize(WARN_LEVEL, " from ") + colorize(HIGHLITE_LEVEL, "gradle.properties") + colorize(WARN_LEVEL, ", it's redundant!"))
-		} else if (project.hasProperty("dockerSubPathAccessOrg") && trimSlahes("${dockerSubPathAccessOrg}").toString().trim().equals(trimSlahes("${runtimeUrlPath}".toString().trim()))) {
+		} else if (pvHasDockerSubPathOrg && trimSlahes("${dockerSubPathAccessOrg}").toString().trim().equals(trimSlahes("${runtimeUrlPath}".toString().trim()))) {
 			printWarn("Please remove the " + colorize(HIGHLITE_LEVEL, "dockerSubPathAccess") + colorize(WARN_LEVEL, " from ") + colorize(HIGHLITE_LEVEL, "gradle.properties") + colorize(WARN_LEVEL, ", it's redundant!"))
 		}
-		if (project.hasProperty("fatWebSubContextOrg") && trimSlahes("${fatWebSubContextOrg}").toString().trim().equals(trimSlahes("${kubernetesUrlPath}".toString().trim()))) {
+		if (pvHasFatWebSubCtxOrg && trimSlahes("${fatWebSubContextOrg}").toString().trim().equals(trimSlahes("${kubernetesUrlPath}".toString().trim()))) {
 			printWarn("Please remove the " + colorize(HIGHLITE_LEVEL, "fatWebSubContext") + colorize(WARN_LEVEL, " from ") + colorize(HIGHLITE_LEVEL, "gradle.properties") + colorize(WARN_LEVEL, ", it's redundant!"))
 		}
 	}

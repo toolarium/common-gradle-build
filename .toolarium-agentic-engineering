@@ -1,0 +1,6 @@
+# toolarium-agentic-engineering project configuration
+# See https://github.com/toolarium/toolarium-agentic-engineering
+#
+# Supported keys:
+#   hooks = off   Disable the SessionStart project-type-context hook for this project.
+#                 Requires a matching entry in the Overrides table of AGENTS.md or CLAUDE.md.

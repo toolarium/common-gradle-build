@@ -7,6 +7,10 @@
 *.sh            text eol=lf
 *.gradle        linguist-language=Groovy
 
+# Test data of the quarkus migration: compared byte by byte (charset, CRLF and LF line endings), never convert
+test/quarkus-migration/*/fixture/** -text
+test/quarkus-migration/*/expected/** -text
+
 # Denote all files that are truly binary and should not be modified.
 *.ico binary
 *.png binary

@@ -129,6 +129,28 @@ run_suite "nodejs/apply-subpath-test" \
     bash "$SCRIPT_DIR/nodejs/apply-subpath-test.sh"
 
 #########################################################################
+# 2b. Quarkus migration tool tests  (no Docker, Java 17+ required)
+#########################################################################
+QM_TEST_DIR="$SCRIPT_DIR/../quarkus-migration"
+QM_JAVA="java"
+if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    QM_JAVA="$JAVA_HOME/bin/java"
+fi
+QM_JAVA_MAJOR=$("$QM_JAVA" -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -n 1)
+if [ -z "$QM_JAVA_MAJOR" ] || [ "$QM_JAVA_MAJOR" -lt 17 ]; then
+    skip_suite "quarkus-migration (launcher, 3.40, 4.0)" "Java 17+ not available, set JAVA_HOME"
+else
+    run_suite "quarkus-migration/quarkus-migration-launcher-test" \
+        bash "$QM_TEST_DIR/quarkus-migration-launcher-test.sh"
+
+    run_suite "quarkus-migration/3.40/quarkus-migration-test" \
+        bash "$QM_TEST_DIR/3.40/quarkus-migration-test.sh"
+
+    run_suite "quarkus-migration/4.0/quarkus-migration-test" \
+        bash "$QM_TEST_DIR/4.0/quarkus-migration-test.sh"
+fi
+
+#########################################################################
 # 3. Dockerfile token coverage + mutation  (no Docker)
 #########################################################################
 run_suite "dockerfile/verify-dockerfile-test" \

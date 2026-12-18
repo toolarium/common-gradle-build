@@ -84,8 +84,9 @@ if (!project.getProperty('IS_NEW') && project.hasProperty("sonarEnabled") && "tr
 		group = 'Build'
 		description = 'Call sonar.'
 
+		def hasSonarUrl = project.hasProperty('sonarHostUrl') && !project.getProperty('sonarHostUrl').toString().trim().isEmpty()
 		doFirst {
-			if (project.hasProperty('sonarHostUrl') && !project.getProperty('sonarHostUrl').toString().trim().isEmpty()) {
+			if (hasSonarUrl) {
 				printInfo("> Call Sonar " + colorize(HIGHLITE_LEVEL, sonarHostUrl) + "..."); 
 			} else {
 				printInfo("> Call Sonar...")

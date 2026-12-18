@@ -6,7 +6,22 @@
 
 A shared, script-based Gradle build framework that provides a complete build lifecycle for multiple project types. Consumer projects integrate with a single line — no plugins, no `buildscript` blocks, just one `apply from:` statement.
 
+Key features:
+
+- **Multiple project types** — Auto-detects the project type from `gradle.properties` and applies the matching lifecycle. Supports `java-library`, `java-application`, `quarkus`, `container`, `kubernetes-product`, `nuxtjs`, `react`, `vuejs`, `openapi`, `documentation`, `script`, `config`, `organization-config`, and `testing`.
+- **Versioning & release management** — Semantic versioning via a `VERSION` file. Run `gradle release` (or `cb release`) to publish, tag, and bump the version in one step.
+- **Dependency management** — Whitelist/blacklist system for allowed and forbidden dependency versions with flexible version expressions.
+- **Vulnerability scanning** — Integrated [Trivy](https://trivy.dev/) scanning for dependencies and container images, with per-severity reporting and configurable build failure.
+- **Code quality** — Checkstyle, JaCoCo coverage, and SonarQube integration with HTML/XML reports.
+- **Container & Kubernetes** — Dockerfile generation, image build/push/scan, Kubernetes manifest templating, Gateway API support, and product assembly.
+- **AsciiDoctor documentation** — HTML and PDF generation from AsciiDoc sources with branded themes and custom fonts.
+- **Template & scaffolding** — 85+ templates for bootstrapping new projects via the [common-build](https://github.com/toolarium/common-build) project wizard. See the full [Template Reference](docs/TEMPLATES.md).
+- **[Quarkus migration](docs/quarkus-migration.md)** — Migrates Quarkus services to a newer Quarkus line (3.20 → 3.40 → 4.0): rewrites the mechanical changes and reports what needs a review.
+- **[Agentic engineering support](docs/agentic-engineering.md)** — Project-type-aware [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) context via [toolarium-agentic-engineering](https://github.com/toolarium/toolarium-agentic-engineering). The SessionStart hook auto-loads the relevant guideline skills for the project type.
+
 > Works hand in hand with its sister project [**common-build**](https://github.com/toolarium/common-build).
+
+> Works with [**toolarium-agentic-engineering**](https://github.com/toolarium/toolarium-agentic-engineering) for agentic engineering — install [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) user settings (rules, permissions, and hooks) for all toolarium projects. Install via common-build: `cb --install agentic-engineering`. See [agentic engineering documentation](docs/agentic-engineering.md).
 
 ## Quick Start
 
@@ -438,7 +453,7 @@ Git operations via grgit library:
 
 ### Git Cleanup of Disallowed Tracked Files
 
-The framework automatically detects and removes files from the git index that should not be checked in (e.g., `build/`, `.gradle/`, `.idea/`, `.vscode/`, `.settings/`, `.claude/`, `.classpath`, `.project`). On snapshot builds, if any of these directories or files are tracked, they are removed from the git cache (`git rm --cached`) and appended to `.gitignore` so they stay untracked going forward.
+The framework automatically detects and removes files from the git index that should not be checked in (e.g., `build/`, `.gradle/`, `.idea/`, `.vscode/`, `.settings/`, `.classpath`, `.project`). On snapshot builds, if any of these directories or files are tracked, they are removed from the git cache (`git rm --cached`) and appended to `.gitignore` so they stay untracked going forward.
 
 This prevents accidental commits of IDE settings, build output, and other local-only files.
 
@@ -447,9 +462,23 @@ This prevents accidental commits of IDE settings, build output, and other local-
 | Property | Default | Description |
 |----------|---------|-------------|
 | `gitCleanupDisallowedFiles` | `true` | Enable automatic cleanup of disallowed tracked files |
-| `disallowedCheckedInFiles` | `build, .claude, .gradle, .classpath, .project, .settings, .idea, .vscode` | Comma-separated list of files/directories to remove from git index |
+| `disallowedCheckedInFiles` | `build, .gradle, .classpath, .project, .settings, .idea, .vscode` | Comma-separated list of files/directories to remove from git index |
 
 Set `CB_DISABLE_GIT_CLEANUP=true` as an environment variable to disable this feature without changing project properties.
+
+### Quarkus Migration
+
+`bin/quarkus-migration.sh` (Windows: `bin\quarkus-migration.bat`) migrates Quarkus services to a newer Quarkus line (3.20 → 3.40 → 4.0). It reads the `quarkusPluginVersion` of every service, rewrites the mechanical changes (versions, renamed artifacts, properties and classes) and writes a markdown report of what needs a decision or a review. It needs Java 17+ and nothing has to be built.
+
+```bash
+# dry run to the default line (3.40): nothing is written, the report lists what would change
+bin/quarkus-migration.sh ~/projects
+
+# write the changes up to 4.0 (3.20 services run 3.40 first) and keep the report
+bin/quarkus-migration.sh 4 --apply --report quarkus-migration.md ~/projects
+```
+
+See [docs/quarkus-migration.md](docs/quarkus-migration.md) for the targets, the rules per line and how to add a migration.
 
 ---
 
@@ -964,6 +993,7 @@ Example: `kubernetesQuarkusReadinessCheckPath`, `kubernetesNodeLivenessFailureTh
 | Property | Default | Description |
 |----------|---------|-------------|
 | `dependencyCheckEnabled` | `false` | Enable OWASP dependency-check |
+| `dependencyCheckMinJavaVersion` | `21` | Minimum Java version running the build; on older versions dependency-check is skipped (with a warning if enabled) |
 | `toolariumDependencyCheckVersion` | `12.1.8` | Dependency-check plugin version |
 | `dependencyCheckFailBuildOnCVSS` | `11` | CVSS score threshold for build failure (7 = standard) |
 | `dependencyCheckAutoUpdate` | `true` | Auto-update NVD database |
@@ -1432,6 +1462,40 @@ The framework supports **Gradle 7, 8, and 9**. All internal APIs are selected to
 - `exportDependency` uses a `gradleMajor < 8` guard: the deprecated `resolvedConfiguration` API is used only on Gradle 7; Gradle 8 and 9 both use the modern `ResolutionResult` tree, avoiding Gradle 8 deprecation warnings.
 - All other dependency resolution uses `incoming.resolutionResult` and `incoming.artifactView` exclusively (available since Gradle 4), with no version branching required.
 - The default `gradleWrapperDefaultVersion` is `9.7.1`. Gradle 9 requires **JVM 17+** for the Gradle daemon.
+
+## Agentic Engineering Support
+
+common-gradle-build integrates with [toolarium-agentic-engineering](https://github.com/toolarium/toolarium-agentic-engineering) to provide [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) with project-aware context. Install it once via [common-build](https://github.com/toolarium/common-build):
+
+```bash
+cb --install agentic-engineering
+```
+
+### Project Type Context
+
+The `project-type-context.sh` SessionStart hook reads `projectType` from `gradle.properties` and automatically loads the relevant guideline skills into the Claude Code session. No manual configuration is needed — the agent gets the right context for the project type it is working in.
+
+| Project type | Skills loaded automatically |
+|---|---|
+| `java-library` | common-build, common-gradle-build, java-coding-standards, java-testing, documentation |
+| `java-application` | same as `java-library` + dockerfile |
+| `quarkus` | common-build, common-gradle-build, java-coding-standards, java-testing, quarkus-health-checks, dockerfile, documentation |
+| `quarkus-database` | same as `quarkus` + liquibase (auto-detected from `build.gradle`) |
+| `container` / `kubernetes-product` / `nuxtjs` / `react` / `vuejs` | common-build, common-gradle-build, dockerfile, documentation |
+| `openapi` / `config` / `script` / `documentation` / `organization-config` | common-build, common-gradle-build, documentation |
+| `testing` | common-build, common-gradle-build, java-coding-standards, java-testing, dockerfile, documentation |
+
+Organizations can extend any list by adding a `project-types/<type>.txt` file to their organization config `agentic/` folder. Use `include <type>` to reuse an existing list.
+
+### Organization Layer
+
+An `organization-config` project gets an `agentic/` folder (rules, deny/ask permissions, skills, project-type lists, hooks) and an inactive data-privacy word list sample in `conf/`. They apply per project: every project whose git remote matches the organization config picks them up in its next Claude Code session. See [docs/agentic-engineering.md](docs/agentic-engineering.md#organization-layer).
+
+### Project Configuration File
+
+Add a `.toolarium-agentic-engineering` file to the project root to participate in toolarium-agentic-engineering support. An empty file keeps all hooks active. Set `hooks = off` (together with a matching entry in the Overrides table of `AGENTS.md`) to disable all toolarium hooks for that project (credential and override checks, project type and organization context, organization hooks, data privacy). Only a human may change the file.
+
+For full details see [docs/agentic-engineering.md](docs/agentic-engineering.md).
 
 ## License
 

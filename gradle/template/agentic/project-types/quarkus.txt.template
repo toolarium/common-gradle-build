@@ -1,0 +1,5 @@
+# Organization skills for projectType = quarkus (gradle.properties).
+# One skill name per line; combined with the generic toolarium list for this type.
+# "include <type>" reuses the list of another type. Add a file per project type you need.
+#
+# example-guideline

@@ -1,0 +1,6 @@
+# Organization rules
+
+<!-- Always loaded in every Claude Code session, after the generic toolarium rules. Keep it to the few rules that
+     must always be present; put longer guidelines into skills/. -->
+
+- <Rule that applies to every project of the organization.>

@@ -79,12 +79,13 @@ wrapper {
 	onlyIf { installGradleWrapper && (!hasExpectedWrapperVersion || !hasWrapperFiles) }
 	gradleVersion = "$gradleWrapperDefaultVersion"
 			
-	doLast {		
+	def wrapperInitScm = project.hasProperty('initScmWithNewFiles') && project.getProperty('initScmWithNewFiles')
+	doLast {
 		if (!gradleWrapperinstalled) {
 			gradleWrapperinstalled = true
 			printInfo("> Installed gradle wrapper version " + colorize(readGradleWrapperVersion()))
-			
-			if (project.hasProperty('initScmWithNewFiles') && project.getProperty('initScmWithNewFiles')) {
+
+			if (wrapperInitScm) {
 				Set result = new TreeSet()
 				result.add("gradle/wrapper/gradle-wrapper.jar")
 				result.add("gradle/wrapper/gradle-wrapper.properties")

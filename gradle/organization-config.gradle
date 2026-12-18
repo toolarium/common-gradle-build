@@ -104,6 +104,14 @@ projectValidation {
 			new File(gradleScmTemplatePath).mkdirs()
 			copy { from "${commonGradleTemplateScmPath}" include "*.template" into "${gradleScmTemplatePath}" }
 
+			// organization layer of toolarium-agentic-engineering (rules, permissions, skills, project types)
+			def agenticPath = "$rootDirectory/agentic"
+			new File(agenticPath).mkdirs()
+			copy { from "${commonGradleTemplateAgenticPath}" include "**/*.template" into "${agenticPath}" rename { String fileName -> fileName.replace('.template', '') } }
+
+			// data-privacy sample of toolarium-agentic-engineering (inactive until renamed)
+			copy { from "${commonGradleTemplateDataPrivacyPath}" include "*.template" into "${confPath}" rename { String fileName -> fileName.replace('.template', '') } }
+
 			def gradleCheckstyleTemplatePath = "${confPath}/checkstyle"
 			new File(gradleCheckstyleTemplatePath).mkdirs()
 			createFileFromTemplate("${gradleCheckstyleTemplatePath}/checkstyle-file-header.txt", getTemplateFile('checkstyle-file-header.txt.template', 'checkstyle'))

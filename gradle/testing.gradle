@@ -110,7 +110,10 @@ if (!project.getProperty('IS_NEW') && project.tasks.findByName('npmInstall') != 
  * project validation
  ***************************************************************************************/
 projectValidation {
-	if (project.getProperty('IS_NEW')) {
+	def testIsNew = project.getProperty('IS_NEW')
+	def testInitScm = project.hasProperty('initScmForNewProjects') && project.getProperty('initScmForNewProjects')
+	def testProjectDir = project.projectDir
+	if (testIsNew) {
 		bootStraplogLifecycle("  > Just create project structure, skip build.")
 		gradle.startParameter.excludedTaskNames += "build"
 	}
@@ -129,7 +132,7 @@ projectValidation {
 			createFileFromTemplate("${testingSourceDirectory}/tests/example.spec.ts", getTemplateFile('tests/example.spec.ts.template', 'testing'))
 		}
 
-		if (project.getProperty('IS_NEW')) {
+		if (testIsNew) {
 			// remove Playwright-generated files at root (we use our own templates)
 			['tests', 'tests-examples'].each { dir ->
 				def d = new File("$rootDirectory/$dir")
@@ -155,12 +158,12 @@ projectValidation {
 			createFileFromTemplate("$rootDirectory/playwright.config.ts", getTemplateFile('playwright.config.ts.template', 'testing'))
 
 			// generate git files if necessary
-			if (project.hasProperty('initScmForNewProjects') && project.getProperty('initScmForNewProjects')) {
+			if (testInitScm) {
 				createGitFiles(true)
 			}
 
 			registerEndMessage("" << NELINE \
-								<< "  To run tests, go to " + colorize(HIGHLITE_LEVEL, project.projectDir) + ":" << NELINE \
+								<< "  To run tests, go to " + colorize(HIGHLITE_LEVEL, testProjectDir) + ":" << NELINE \
 								<< "      " + colorize(HIGHLITE_LEVEL, "$startExecutable test") + " or " + colorize(HIGHLITE_LEVEL, "npx playwright test") + "" << NELINE \
 								<< "" << NELINE \
 								<< "  To run tests with UI mode:" << NELINE \

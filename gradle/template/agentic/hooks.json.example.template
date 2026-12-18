@@ -1,0 +1,10 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "Read",
+      "hooks": [
+        { "type": "command", "command": "bash \"${AGENTIC_ORGANIZATION_DIR}/hooks/example-hook.sh\"" }
+      ]
+    }
+  ]
+}

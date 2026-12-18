@@ -30,8 +30,10 @@ if ("windows" == getOsName()) {
 	setCommonGradleDefaultPropertyIfNull("userHomeDirectory", '~/')
 }
 
-// Gradle 9 removed project.buildDir; re-expose it so all ${buildDir} references below continue to work.
-if (!project.hasProperty('buildDir') || project.buildDir == null) {
+// Gradle 9 deprecated / Gradle 10 removed project.buildDir; re-expose it so all ${buildDir} references below continue to work.
+if (Integer.valueOf(gradle.gradleVersion.toString().split('\\.')[0]) >= 10) {
+    ext.buildDir = project.layout.buildDirectory.get().asFile.path
+} else if (!project.hasProperty('buildDir') || project.buildDir == null) {
     ext.buildDir = project.layout.buildDirectory.get().asFile.path
 }
 
@@ -41,7 +43,7 @@ setCommonGradleDefaultPropertyIfNull("jsurferVersion", "1.6.3")
 setCommonGradleDefaultPropertyIfNull("semver4jVersion", "3.1.0")
 setCommonGradleDefaultPropertyIfNull("gradleWrapperDefaultVersion", "8.13")       // "9.7.1"
 setCommonGradleDefaultPropertyIfNull("sonarVersion", "7.4.0.8496")                // Gradle 9 support added in 7.0.0; 7.4.0 is latest (2026-08)
-def cgbGradleMajor = Integer.valueOf(gradle.gradleVersion.toString().split('\\.')[0])
+ext.cgbGradleMajor = Integer.valueOf(gradle.gradleVersion.toString().split('\\.')[0])
 if (cgbGradleMajor >= 9) {
     setCommonGradleDefaultPropertyIfNull("toolarimAsciiDoctor", "4.0.2")               // 4.x requires Gradle 9+
     setCommonGradleDefaultPropertyIfNull("toolariumDependencyCheckVersion", "13.0.0")  // 13.x requires Gradle 9+
@@ -116,9 +118,11 @@ setCommonGradleDefaultPropertyIfNull("commonGradleBuildElementPath", "${commonGr
 // template directories
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplatePathName", "template")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplatePath", "${commonGradleBuildUrl}/${commonGradleTemplatePathName}")
+setCommonGradleDefaultPropertyIfNull("commonGradleTemplateAgenticPath", "${commonGradleTemplatePath}/agentic")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateBasePath", "${commonGradleTemplatePath}/base")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateCheckstylePath", "${commonGradleTemplatePath}/checkstyle")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateConfigPath", "${commonGradleTemplatePath}/config")
+setCommonGradleDefaultPropertyIfNull("commonGradleTemplateDataPrivacyPath", "${commonGradleTemplatePath}/data-privacy")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateEclipsePath", "${commonGradleTemplatePath}/eclipse")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateJavaPath", "${commonGradleTemplatePath}/java")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateNodeJsPath", "${commonGradleTemplatePath}/nodejs")
@@ -322,7 +326,7 @@ setCommonGradleDefaultPropertyIfNull("scmVersionNumber", '')
  * toolarium enum configuration support
  ***************************************************************************************/
 setCommonGradleDefaultPropertyIfNull("hasToolariumEnumConfiguration", true)
-setCommonGradleDefaultPropertyIfNull("toolariumEnumConfigurationVersion", "1.3.3") // in kubernetes-product.gradle there is an additional dependency
+setCommonGradleDefaultPropertyIfNull("toolariumEnumConfigurationVersion", "1.3.4") // in kubernetes-product.gradle there is an additional dependency
 setCommonGradleDefaultPropertyIfNull("enumConfigurationDocAsciidoc", true)
 setCommonGradleDefaultPropertyIfNull("enumConfigurationDocMarkdown", true)
 setCommonGradleDefaultPropertyIfNull("enumConfigurationDocOutputPath", "$generatedCommonGradleBuildSources/doc")
@@ -427,6 +431,7 @@ if (initTesting) {
  * dependency report
  ***************************************************************************************/
 setCommonGradleDefaultPropertyIfNull("dependencyCheckEnabled", false)
+setCommonGradleDefaultPropertyIfNull("dependencyCheckMinJavaVersion", 21) // toolarium-dependency-check-util is published for Java 21+
 setCommonGradleDefaultPropertyIfNull("dependencyTextReport", true)
 setCommonGradleDefaultPropertyIfNull("dependencyHTMLReport", true)
 setCommonGradleDefaultPropertyIfNull("reportsPath", "${buildDir}/reports")
@@ -443,10 +448,13 @@ setCommonGradleDefaultPropertyIfNull("cyclonedxEnabled", true)
 setCommonGradleDefaultPropertyIfNull("cyclonedxVersion", "3.5.1")
 setCommonGradleDefaultPropertyIfNull("cyclonedxSchemaVersion", "1.6")
 setCommonGradleDefaultPropertyIfNull("cyclonedxOutputFormat", "json")
-setCommonGradleDefaultPropertyIfNull("cyclonedxOutputName", "bom")
+setCommonGradleDefaultPropertyIfNull("cyclonedxOutputName", "${rootProject.name}.cdx")
 setCommonGradleDefaultPropertyIfNull("cyclonedxOutputDirectory", "${reportsPath}/sbom")
 setCommonGradleDefaultPropertyIfNull("cyclonedxIncludeLicenseText", false)
 setCommonGradleDefaultPropertyIfNull("cyclonedxSkipConfigs", "checkstyle,jacocoAnt,annotationProcessor")
+setCommonGradleDefaultPropertyIfNull("cyclonedxIncludeInKubernetesJar", true)
+setCommonGradleDefaultPropertyIfNull("cyclonedxCollectServiceSboms", true)
+setCommonGradleDefaultPropertyIfNull("cyclonedxIncludeServiceSbomsInApplicationInformation", true)
 
 
 /***************************************************************************************
@@ -692,6 +700,9 @@ addCommonGradlePropertyList("allowedMainDirectories", "$rootDirectory/.settings"
 addCommonGradlePropertyList("allowedMainDirectories", "$rootDirectory/.idea")
 addCommonGradlePropertyList("allowedMainDirectories", "$rootDirectory/.vscode")
 addCommonGradlePropertyList("allowedMainDirectories", "$rootDirectory/.claude")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/CLAUDE.md")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/AGENTS.md")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/.toolarium-agentic-engineering")
 
 
 /***************************************************************************************
@@ -705,7 +716,6 @@ addCommonGradlePropertyList("disallowedCheckedInFiles", ".project")
 addCommonGradlePropertyList("disallowedCheckedInFiles", ".settings")
 addCommonGradlePropertyList("disallowedCheckedInFiles", ".idea")
 addCommonGradlePropertyList("disallowedCheckedInFiles", ".vscode")
-addCommonGradlePropertyList("disallowedCheckedInFiles", "CLAUDE.md")
 
 
 /***************************************************************************************

@@ -210,28 +210,54 @@ task dockerBuild {
 	description = 'Create a container image.'
 	onlyIf { return validBuild }
 
+	// capture project properties at configuration time for Gradle 10 compatibility
+	def dbIsNew = project.getProperty('IS_NEW')
+	def dbProjectExt = project.ext
+	def dbProjectVersion = project.version
+	def dbRootName = rootProject.name
+	def dbPinDigest = project.hasProperty('dockerPinImageDigest') && project.getProperty('dockerPinImageDigest').toString().equalsIgnoreCase("true")
+	def dbHasDockerImage = project.hasProperty('dockerImage') && !project.getProperty('dockerImage').toString().trim().isEmpty()
+	def dbHasRuntimeImage = project.hasProperty('dockerRuntimeImage') && !project.getProperty('dockerRuntimeImage').toString().trim().isEmpty()
+	def dbHasProjectDockerfile = project.hasProperty("projectIndividualDockerfie") && project.getProperty("projectIndividualDockerfie")
+	def dbCreateProjectDockerfile = project.hasProperty("createProjectIndividualDockerfie") && project.getProperty("createProjectIndividualDockerfie")
+	def dbHasSupportTemplateList = project.hasProperty('dockerSupportProjectTemplateList') && project.getProperty('dockerSupportProjectTemplateList') && project.hasProperty('allowedDockerfileTemplateProjects')
+	def dbIsRelease = "true".equalsIgnoreCase("" + project.getProperty('isReleaseVersion'))
+	def dbHasDockerIgnore = project.hasProperty('dockerIgnoreFilename') && !project.getProperty('dockerIgnoreFilename').toString().isEmpty()
+	def dbHasDockerName = project.hasProperty("dockerName") && !project.getProperty("dockerName").toString().isEmpty()
+	def dbRemoveNonEssential = "true".equalsIgnoreCase("" + project.getProperty('dockerRemoveNonEssentialBinaries'))
+	def dbMakeReadonly = "true".equalsIgnoreCase("" + project.getProperty('dockerMakeFilesystemReadonly'))
+	def dbRemoveImgVersion = "true".equalsIgnoreCase("" + project.getProperty('dockerRemoveImageVersion'))
+	def dbRemovePkgVersions = "true".equalsIgnoreCase("" + project.getProperty('dockerRemovePackageVersions'))
+	def dbRemovePkgBinaries = "true".equalsIgnoreCase("" + project.getProperty('dockerRemovePackageInstallationBinaries'))
+	def dbEnableAccessLog = "true".equalsIgnoreCase("" + project.getProperty('dockerEnableAccessLog'))
+	def dbSupportLatestTag = project.hasProperty("dockerSupportLatestTag") && project.getProperty("dockerSupportLatestTag")
+	def dbAddAnnotation = project.hasProperty("dockerAddAnnotation") && project.getProperty("dockerAddAnnotation")
+	def dbCleanupAfterBuild = project.hasProperty("dockerCleanupAfterBuild") && project.getProperty("dockerCleanupAfterBuild")
+	def dbHasRuntimeImageProp = project.hasProperty("dockerRuntimeImage") && !project.getProperty("dockerRuntimeImage").toString().trim().isEmpty()
+	def dbRemoveDangling = project.hasProperty("dockerRemoveDanglingImages") && project.getProperty("dockerRemoveDanglingImages")
+
 	doLast {
-		if (!project.getProperty('IS_NEW') && checkDockerInstallation()) {
-			if (project.hasProperty('dockerPinImageDigest') && project.getProperty('dockerPinImageDigest').toString().equalsIgnoreCase("true")) {
-				if (project.hasProperty('dockerImage') && !project.getProperty('dockerImage').toString().trim().isEmpty()) {
+		if (!dbIsNew && checkDockerInstallation()) {
+			if (dbPinDigest) {
+				if (dbHasDockerImage) {
 					def resolved = resolveImageVersion("${dockerImage}")
 					if (resolved) {
-						project.ext.set("dockerImage", resolved)
+						dbProjectExt.set("dockerImage", resolved)
 						logInfo("Resolved base image: " + colorize(HIGHLITE_LEVEL, resolved))
 					} else {
 						def pinned = resolveDockerImageDigest("${dockerImage}")
-						project.ext.set("dockerImage", pinned)
+						dbProjectExt.set("dockerImage", pinned)
 						logInfo("Pinned base image: " + colorize(HIGHLITE_LEVEL, pinned))
 					}
 				}
-				if (project.hasProperty('dockerRuntimeImage') && !project.getProperty('dockerRuntimeImage').toString().trim().isEmpty()) {
+				if (dbHasRuntimeImage) {
 					def resolved = resolveImageVersion("${dockerRuntimeImage}")
 					if (resolved) {
-						project.ext.set("dockerRuntimeImage", resolved)
+						dbProjectExt.set("dockerRuntimeImage", resolved)
 						logInfo("Resolved runtime image: " + colorize(HIGHLITE_LEVEL, resolved))
 					} else {
 						def pinned = resolveDockerImageDigest("${dockerRuntimeImage}")
-						project.ext.set("dockerRuntimeImage", pinned)
+						dbProjectExt.set("dockerRuntimeImage", pinned)
 						logInfo("Pinned runtime image: " + colorize(HIGHLITE_LEVEL, pinned))
 					}
 				}
@@ -242,11 +268,11 @@ task dockerBuild {
 			def localDockerFileExist=new File("$dockerFile").exists()
 			def localDockerTemplateFileExist=new File("$dockerFileTemplate").exists()
 			def localFileExist=(localDockerFileExist || localDockerTemplateFileExist)
-			def supportProjectDockerfile=project.hasProperty("projectIndividualDockerfie") && project.getProperty("projectIndividualDockerfie")
-			def createProjectDockerfile=project.hasProperty("createProjectIndividualDockerfie") && project.getProperty("createProjectIndividualDockerfie")
-			def tempDockerFile=getUniqueTempName("${rootProject.name}", "${project.version}-dockerfile", null)
+			def supportProjectDockerfile = dbHasProjectDockerfile
+			def createProjectDockerfile = dbCreateProjectDockerfile
+			def tempDockerFile=getUniqueTempName("${dbRootName}", "${dbProjectVersion}-dockerfile", null)
 
-			if (project.hasProperty('dockerSupportProjectTemplateList') && project.getProperty('dockerSupportProjectTemplateList') && project.hasProperty('allowedDockerfileTemplateProjects')) {
+			if (dbHasSupportTemplateList) {
 				def allowedDockerfileTemplateProjectList = new ArrayList(Arrays.asList(allowedDockerfileTemplateProjects.split(", ")))
 				if (allowedDockerfileTemplateProjectList!=null && !allowedDockerfileTemplateProjectList.isEmpty() && !allowedDockerfileTemplateProjectList.contains("${rootProject.name}".toString())) {
 					supportProjectDockerfile = false
@@ -259,7 +285,7 @@ task dockerBuild {
 						}
 						
 						printWarn("This project is not allowed to have own file " +colorize(HIGHLITE_LEVEL, ignoreDockerFilename) + "!")
-						if ("true".equalsIgnoreCase("" + project.getProperty('isReleaseVersion'))) {
+						if (dbIsRelease) {
 							addError("Found not supported dockerfile ${ignoreDockerFilename}!")
 						}
 					}
@@ -272,7 +298,7 @@ task dockerBuild {
 					// create local file in project 
 					createFileFromTemplate("$dockerFileTemplate", getTemplateFile("$dockerFileTemplateName"), true, true, false /* keep template*/)
 					
-					if (project.hasProperty('dockerIgnoreFilename') && !project.getProperty('dockerIgnoreFilename').toString().isEmpty()) {
+					if (dbHasDockerIgnore) {
 						createFileFromTemplate("$dockerIgnoreFile", getTemplateFile('dockerignore.template'))
 					}
 					
@@ -321,9 +347,9 @@ task dockerBuild {
 				}
 			}
 			
-			def dockerBuildName="${rootProject.name}:${project.version}"
+			def dockerBuildName="${dbRootName}:${dbProjectVersion}"
 			logInfo("Use dockerfile [" +colorize(HIGHLITE_LEVEL, tempDockerFile) + colorize(INFO_LEVEL, "]."))
-			if (project.hasProperty("dockerName") && !project.getProperty("dockerName").toString().isEmpty()) {
+			if (dbHasDockerName) {
 				dockerBuildName="$dockerName"
 			}
 			
@@ -332,38 +358,38 @@ task dockerBuild {
 			}
 			
 			def dockerHardeningMessage=""
-			if ("true".equalsIgnoreCase("" + project.getProperty('dockerRemoveNonEssentialBinaries'))) {
+			if (dbRemoveNonEssential) {
 				if (!dockerHardeningMessage.toString().isEmpty()) {
 				    dockerHardeningMessage = "${dockerHardeningMessage},"
 				}
 				dockerHardeningMessage = "${dockerHardeningMessage}strip-bin"
 			}
-			if ("true".equalsIgnoreCase("" + project.getProperty('dockerMakeFilesystemReadonly'))) {
+			if (dbMakeReadonly) {
 				if (!dockerHardeningMessage.toString().isEmpty()) {
 				    dockerHardeningMessage = "${dockerHardeningMessage},"
 				}
 				dockerHardeningMessage = "${dockerHardeningMessage}read-only"
 				//dockerHardeningMessage = "${dockerHardeningMessage}read-only [$dockerReadonlyFilesystemPath] except [$dockerReadonlyFilesystemExcludePath]"
 			}
-			if ("true".equalsIgnoreCase("" + project.getProperty('dockerRemoveImageVersion'))) {
+			if (dbRemoveImgVersion) {
 				if (!dockerHardeningMessage.toString().isEmpty()) {
 				    dockerHardeningMessage = "${dockerHardeningMessage},"
 				}
 				dockerHardeningMessage = "${dockerHardeningMessage}no-img-version"
 			}
-			if ("true".equalsIgnoreCase("" + project.getProperty('dockerRemovePackageVersions'))) {
+			if (dbRemovePkgVersions) {
 				if (!dockerHardeningMessage.toString().isEmpty()) {
 				    dockerHardeningMessage = "${dockerHardeningMessage},"
 				}
 				dockerHardeningMessage = "${dockerHardeningMessage}no-pkg-versions"
 			}
-			if ("true".equalsIgnoreCase("" + project.getProperty('dockerRemovePackageInstallationBinaries'))) {
+			if (dbRemovePkgBinaries) {
 				if (!dockerHardeningMessage.toString().isEmpty()) {
 				    dockerHardeningMessage = "${dockerHardeningMessage},"
 				}
 				dockerHardeningMessage = "${dockerHardeningMessage}no-pkg-mgr"
 			}
-			if ("true".equalsIgnoreCase("" + project.getProperty('dockerEnableAccessLog'))) {
+			if (dbEnableAccessLog) {
 				if (!dockerHardeningMessage.toString().isEmpty()) {
 				    dockerHardeningMessage = "${dockerHardeningMessage},"
 				}
@@ -372,7 +398,7 @@ task dockerBuild {
 			if (!dockerHardeningMessage.toString().isEmpty()) {
 				dockerHardeningMessage = ":${dockerHardeningMessage}"
 			}
-			if (!"true".equalsIgnoreCase("" + project.getProperty('dockerMakeFilesystemReadonly'))) {
+			if (!dbMakeReadonly) {
 				logInfo("Configuratoin mismatch: dockerMakeFilesystemReadonly=false" + colorize(INFO_LEVEL, ": dockerReadonlyFilesystemPath and dockerReadonlyFilesystemExcludePath have no effect."))
 			}
 
@@ -380,42 +406,42 @@ task dockerBuild {
 			logInfo("Use dockerfile [" +colorize(HIGHLITE_LEVEL,  dockerBuildName) + colorize(INFO_LEVEL, "]."))
 			
 			def dockerTag="-t ${dockerBuildName}"
-            if( project.hasProperty("dockerSupportLatestTag") && project.getProperty("dockerSupportLatestTag") ) {
-			    dockerTag+=" -t ${rootProject.name}:latest"
+            if (dbSupportLatestTag) {
+			    dockerTag+=" -t ${dbRootName}:latest"
 			}
 
 			def dockerAnnotation=""
-            if( project.hasProperty("dockerAddAnnotation") && project.getProperty("dockerAddAnnotation") ) {
-				def containerGroupId="${project.ext.projectGroupId}"
-				if (project.hasProperty("productGroupId") && !"${productGroupId}".toString().trim().isEmpty()) {
-					containerGroupId="${productGroupId}".toString().trim()				
-				}			
-				if (project.hasProperty("productMaintainer") && !"${productMaintainer}".toString().trim().isEmpty()) {
-    			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.maintainer=${project.ext.productMaintainer}\\\""
+            if (dbAddAnnotation) {
+				def containerGroupId="${dbProjectExt.projectGroupId}"
+				if (dbProjectExt.has("productGroupId") && !"${productGroupId}".toString().trim().isEmpty()) {
+					containerGroupId="${productGroupId}".toString().trim()
 				}
-				if (project.hasProperty("productTitle") && !"${productTitle}".toString().trim().isEmpty()) {
-			        dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.title=${project.ext.productTitle}\\\""
-				}				
-				if (project.hasProperty("licenseOrganisation") && !"${licenseOrganisation}".toString().trim().isEmpty()) {
-   			        dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.vendor=${project.ext.licenseOrganisation}\\\""
+				if (dbProjectExt.has("productMaintainer") && !"${productMaintainer}".toString().trim().isEmpty()) {
+    			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.maintainer=${dbProjectExt.productMaintainer}\\\""
 				}
-				if (project.hasProperty("licenseUrl") && !"${licenseUrl}".toString().trim().isEmpty()) {
-			        dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.url=${project.ext.licenseUrl}\\\""
+				if (dbProjectExt.has("productTitle") && !"${productTitle}".toString().trim().isEmpty()) {
+			        dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.title=${dbProjectExt.productTitle}\\\""
 				}
-				if (project.hasProperty("licenseText") && !"${licenseText}".toString().trim().isEmpty()) {
-				    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.license=${project.ext.licenseText}\\\""
+				if (dbProjectExt.has("licenseOrganisation") && !"${licenseOrganisation}".toString().trim().isEmpty()) {
+   			        dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.vendor=${dbProjectExt.licenseOrganisation}\\\""
 				}
-			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.layer=${project.ext.projectComponentId}\\\""
+				if (dbProjectExt.has("licenseUrl") && !"${licenseUrl}".toString().trim().isEmpty()) {
+			        dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.url=${dbProjectExt.licenseUrl}\\\""
+				}
+				if (dbProjectExt.has("licenseText") && !"${licenseText}".toString().trim().isEmpty()) {
+				    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.license=${dbProjectExt.licenseText}\\\""
+				}
+			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.layer=${dbProjectExt.projectComponentId}\\\""
 				/*
 				if (project.hasProperty("projectDescription") && !"${projectDescription}".toString().trim().isEmpty()) {
 				    dockerAnnotation+=" -annotation ${containerGroupId}.image.description=\"${project.ext.projectDescription}\""
 				}
 			    */
-			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.version=${project.version}\\\""
-				if (project.hasProperty("scmVersionNumber") && !"${scmVersionNumber}".toString().trim().isEmpty()) {
+			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.version=${dbProjectVersion}\\\""
+				if (dbProjectExt.has("scmVersionNumber") && !"${scmVersionNumber}".toString().trim().isEmpty()) {
 			        dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.revision=${scmVersionNumber}\\\""
 				}
-			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.created=${project.ext.BUILD_TIMESTAMP_SHORT}\\\""
+			    dockerAnnotation+=" --annotation \\\"${containerGroupId}.image.created=${dbProjectExt.BUILD_TIMESTAMP_SHORT}\\\""
 			}
 
 			def dockerMetadataFileCmd=""
@@ -471,14 +497,14 @@ $cmd -f ${tempDockerFile} $cbProjectRootDir
 		
 			def exitStatus = execDocker(cmd, "Could not build container image:\n    " + cmd)
 			if (exitStatus==0) {
-				if( project.hasProperty("dockerCleanupAfterBuild") && project.getProperty("dockerCleanupAfterBuild") ) {
+				if (dbCleanupAfterBuild) {
 					printInfo("> Remove container image " +colorize(HIGHLITE_LEVEL, dockerBuildName) + ".")
 					cmd="${containerCmd} image remove $dockerBuildName"
 					exitStatus = execDocker(cmd, "Could not remove project tag:\n    " + cmd, false)
 				}
 			}
 			
-			project.ext.set("resolvedDockerFile", "$cbProjectRootDir/build/Dockerfile")
+			dbProjectExt.set("resolvedDockerFile", "$cbProjectRootDir/build/Dockerfile")
 			copyFile("$tempDockerFile", "$cbProjectRootDir/build/Dockerfile")
 			new File("$tempDockerFile").delete()
 			if (dockerExecuteAsScript && !"$tempDockerFileScript".toString().isEmpty()) {
@@ -490,7 +516,7 @@ $cmd -f ${tempDockerFile} $cbProjectRootDir
 				new File("$dockerIgnoreFile").delete()
 			}
 
-			cmd="${containerCmd} image ls ${rootProject.name}:${project.version} --format json"
+			cmd="${containerCmd} image ls ${dbRootName}:${dbProjectVersion} --format json"
 			def sout = new StringBuilder()
 			exitStatus = execCommand(cmd, -1, sout, sout)
 			if (exitStatus!=0) {
@@ -514,7 +540,7 @@ $cmd -f ${tempDockerFile} $cbProjectRootDir
 					}
 
 					def dockerRuntimeInformation = ""
-					if (project.hasProperty("dockerRuntimeImage") && !project.getProperty("dockerRuntimeImage").toString().trim().isEmpty()) {
+					if (dbHasRuntimeImageProp) {
 						dockerRuntimeInformation = ", runtime:" + colorize(HIGHLITE_LEVEL, formatImageDisplay(dockerRuntimeImage.toString()))
 					}
 					printInfo("> Container images id " + colorize(HIGHLITE_LEVEL, "" + images.get("ID")) + ": " + colorize(HIGHLITE_LEVEL, sizeStr) + " (base:" + colorize(HIGHLITE_LEVEL, formatImageDisplay(dockerImage.toString())) + dockerRuntimeInformation + ")")
@@ -524,7 +550,7 @@ $cmd -f ${tempDockerFile} $cbProjectRootDir
 				}
 			}
 
-			if (project.hasProperty("dockerRemoveDanglingImages") && project.getProperty("dockerRemoveDanglingImages")) {
+			if (dbRemoveDangling) {
 				printInfo("> Remove all dangling images...")
 				sout = new StringBuilder()
 				exitStatus = execCommand("${containerCmd} images -f 'dangling=true' -q", -1, sout, null)
@@ -547,12 +573,16 @@ $cmd -f ${tempDockerFile} $cbProjectRootDir
 task dockerRun {
 	group = 'Build'
 	description = 'Run a container image.'
-    dependsOn dockerBuild 
+    dependsOn dockerBuild
 
+	def drIsNew = project.getProperty('IS_NEW')
+	def drRootName = rootProject.name
+	def drVersion = project.version
+	def drHasDockerName = project.hasProperty("dockerName") && !project.getProperty("dockerName").toString().isEmpty()
 	doLast {
-		if (!project.getProperty('IS_NEW') && checkDockerInstallation()) {
-			def dockerBuildName="${rootProject.name}:${project.version}"
-			if( project.hasProperty("dockerName") && !project.getProperty("dockerName").toString().isEmpty() ) {
+		if (!drIsNew && checkDockerInstallation()) {
+			def dockerBuildName="${drRootName}:${drVersion}"
+			if (drHasDockerName) {
 				dockerBuildName="$dockerName"
 			}
 			
@@ -574,49 +604,73 @@ task dockerPush {
 	group = 'Build'
 	description = 'Pusha container image.'
     dependsOn dockerBuild 
-	onlyIf { return project.hasProperty('validBuild') && project.getProperty('validBuild') }
+	def isValidBuild = project.hasProperty('validBuild') && project.getProperty('validBuild')
+	def isNewProject = project.getProperty('IS_NEW')
+	def isSnapshot = project.ext.isSnapshotVersion
+	def snapRepoHost = project.getProperty('dockerSnapshotRepositoryHost')
+	def snapTagPrefix = project.getProperty('dockerSnapshotTagPrefix')
+	def relRepoHost = project.getProperty('dockerRepositoryHost')
+	def relTagPrefix = project.getProperty('dockerTagPrefix')
+	def hasRepoUser = project.hasProperty('dockerRepositoryUser') && !project.getProperty('dockerRepositoryUser').toString().isEmpty()
+	def hasRepoPass = project.hasProperty('dockerRepositoryPassword') && !project.getProperty('dockerRepositoryPassword').toString().isEmpty()
+	def repoUser = ""
+	if (hasRepoUser) {
+		repoUser = project.getProperty('dockerRepositoryUser')
+	}
+	def repoPass = ""
+	if (hasRepoPass) {
+		repoPass = project.getProperty('dockerRepositoryPassword')
+	}
+	def pushProjectVersion = project.version
+	def pushRootName = rootProject.name
+	def pushHasDockerName = project.hasProperty("dockerName")
+	def pushDockerName = ""
+	if (pushHasDockerName) {
+		pushDockerName = project.getProperty("dockerName").toString()
+	}
+	def pushCleanupAfter = project.hasProperty("dockerCleanupAfterPublish") && project.getProperty("dockerCleanupAfterPublish")
+	onlyIf { return isValidBuild }
 
 	doLast {
-		if (!project.getProperty('IS_NEW') && checkDockerInstallation()) {
+		if (!isNewProject && checkDockerInstallation()) {
 			def dockerDeployRepositoryHost = ""
 			def dockerTagPrefix = ""
-			if (project.ext.isSnapshotVersion) {
-				dockerDeployRepositoryHost=project.getProperty('dockerSnapshotRepositoryHost')
-				dockerTagPrefix=project.getProperty('dockerSnapshotTagPrefix')
-				
+			if (isSnapshot) {
+				dockerDeployRepositoryHost = snapRepoHost
+				dockerTagPrefix = snapTagPrefix
+
 				if ("${dockerDeployRepositoryHost}".toString().isEmpty()) {
 					logInfo("Can't push container image because of empty repository setting dockerSnapshotRepositoryHost.")
-				} 
+				}
 			} else {
-				dockerDeployRepositoryHost=project.getProperty('dockerRepositoryHost')
-				dockerTagPrefix=project.getProperty('dockerTagPrefix')
-				
+				dockerDeployRepositoryHost = relRepoHost
+				dockerTagPrefix = relTagPrefix
+
 				if ("${dockerDeployRepositoryHost}".toString().isEmpty()) {
 					logInfo("Can't push container image because of empty repository setting dockerRepositoryHost.")
-				} 
+				}
 			}
 
 			if ("${dockerDeployRepositoryHost}".toString().isEmpty()) {
 				printInfo("> Ignore dockerPush (no host defined to where to push).")
 			} else {
 				def exitStatus=0
-				def loginFirst=((project.hasProperty('dockerRepositoryUser') && !project.getProperty('dockerRepositoryUser').toString().isEmpty())
-								 && (project.hasProperty('dockerRepositoryPassword') && !project.getProperty('dockerRepositoryPassword').toString().isEmpty()))
+				def loginFirst = (hasRepoUser && hasRepoPass)
 				if (loginFirst) {
 					printInfo("> Login container host: " +colorize(HIGHLITE_LEVEL,  dockerDeployRepositoryHost) + ".")
-					def cmd="${containerCmd} login --username " + project.getProperty('dockerRepositoryUser') + " --password"
-					
+					def cmd="${containerCmd} login --username " + repoUser + " --password"
+
 					def cmdDockerDeployRepositoryHost = dockerDeployRepositoryHost
 					if ("$cmdDockerDeployRepositoryHost".toString().startsWith("https://hub.docker.com")) {
 					    cmdDockerDeployRepositoryHost = "" // in case it's dockerhub just ignore the repository host because it don't work stable on windows
 					}
-					exitStatus = execDocker("$cmd " + project.getProperty('dockerRepositoryPassword') + " $cmdDockerDeployRepositoryHost", "Could not login into container host:\n    " + cmd + " ... $dockerDeployRepositoryHost")
+					exitStatus = execDocker("$cmd " + repoPass + " $cmdDockerDeployRepositoryHost", "Could not login into container host:\n    " + cmd + " ... $dockerDeployRepositoryHost")
 				} 
 				
 				if (exitStatus==0) {
-					def dockerBuildName="${rootProject.name}:${project.version}"
-					if( project.hasProperty("dockerName") && !project.getProperty("dockerName").toString().isEmpty() ) {
-						dockerBuildName="$dockerName"
+					def dockerBuildName="${pushRootName}:${pushProjectVersion}"
+					if (pushHasDockerName && !pushDockerName.isEmpty()) {
+						dockerBuildName = pushDockerName
 					}
 
 					def baseTagName="$dockerTagPrefix".toString().trim()
@@ -654,7 +708,7 @@ task dockerPush {
 						}
 */						
 						
-						if( project.hasProperty("dockerCleanupAfterPublish") && project.getProperty("dockerCleanupAfterPublish") ) {
+						if (pushCleanupAfter) {
 							printInfo("> Remove local container image " +colorize(HIGHLITE_LEVEL, dockerBuildName) + ".")
 							cmd="${containerCmd} image remove $dockerBuildName"
 							exitStatus = execDocker(cmd, "Could not remove project tag:\n    " + cmd, false)

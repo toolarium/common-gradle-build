@@ -1,0 +1,10 @@
+# Definition of Done of the organization
+
+<!-- Added to every Claude Code session of the organization's projects, after rules.md. It adds to the agent part
+     of the generic toolarium rules (handover, independent review, no foreign part without approval, never declares
+     work done). Keep it short; projects add their own items in AGENTS.md. Replace or remove the examples. -->
+
+- Tests and acceptance tests pass.
+- The engineer has read every change and can explain it.
+- Changes across parts are reviewed by the owner of the affected part.
+- No open security findings.

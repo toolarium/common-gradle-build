@@ -96,6 +96,7 @@ if (!project.getProperty('IS_NEW') && project.hasProperty("cyclonedxEnabled") &&
 	}
 
 	tasks.named('cyclonedxDirectBom').configure {
+		def cdxRootDir = "${project.rootDir}"
 		doFirst {
 			new File(cyclonedxOutputDir).mkdirs()
 			logInfo("Generate CycloneDX SBOM...")
@@ -109,6 +110,17 @@ if (!project.getProperty('IS_NEW') && project.hasProperty("cyclonedxEnabled") &&
 			if (sbomFile.exists()) {
 				logInfo("CycloneDX SBOM generated: " + colorize(HIGHLITE_LEVEL, prepareFilename(sbomFile.path)) + ".")
 			}
+
+			// cleanup: remove any CycloneDX metadata the plugin may create in the project root
+			def rootCyclonedx = new File("${cdxRootDir}/CycloneDX")
+			if (rootCyclonedx.exists()) {
+				if (rootCyclonedx.isDirectory()) {
+					rootCyclonedx.deleteDir()
+				} else {
+					rootCyclonedx.delete()
+				}
+				logInfo("Removed CycloneDX plugin artifact from project root.")
+			}
 		}
 	}
 
@@ -116,7 +128,13 @@ if (!project.getProperty('IS_NEW') && project.hasProperty("cyclonedxEnabled") &&
 	/***************************************************************************************
 	 * define project dependency
 	 ***************************************************************************************/
-	build.finalizedBy("cyclonedxDirectBom")
+	// wire SBOM generation after jar but before kubernetesJar
+	if (project.tasks.findByName('kubernetesJar')) {
+		cyclonedxDirectBom.dependsOn("jar")
+		kubernetesJar.dependsOn("cyclonedxDirectBom")
+	} else {
+		build.finalizedBy("cyclonedxDirectBom")
+	}
 
 	if (project.tasks.findByName('vulnerabilityScanner')) {
 		vulnerabilityScanner.mustRunAfter("cyclonedxDirectBom")

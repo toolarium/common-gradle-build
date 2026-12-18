@@ -290,12 +290,12 @@
 <div class="header">
   <div class="header-inner">
     <a href="https://github.com/toolarium/common-gradle-build" class="header-home">
-      <img src="logo/common-gradle-build-small.png" alt="common-gradle-build logo">
       <div>
         <h1>common-gradle-build</h1>
         <p>A shared, script-based Gradle build framework that provides a complete build lifecycle for multiple project types. One line integration &mdash; no plugins, no <code style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.2);color:white">buildscript</code> blocks.</p>
         <span class="badge"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="GPL v3"></span>
       </div>
+      <img src="logo/common-gradle-build-small.png" alt="common-gradle-build logo">
     </a>
   </div>
 </div>
@@ -305,6 +305,11 @@
 <div class="sister-banner">
   <span class="icon">&#x1F91D;</span>
   <p>Works hand in hand with its sister project <strong><a href="https://github.com/toolarium/common-build">common-build</a></strong> &mdash; see <a href="#quick-start">Quick Start</a> below.</p>
+</div>
+
+<div class="sister-banner">
+  <span class="icon">&#x1F916;</span>
+  <p>Works with <strong><a href="https://github.com/toolarium/toolarium-agentic-engineering">toolarium-agentic-engineering</a></strong> for agentic engineering &mdash; install <a href="https://docs.anthropic.com/en/docs/claude-code/overview">Claude Code</a> user settings (rules, permissions, and hooks) for all toolarium projects with <code>cb --install agentic-engineering</code>. See <a href="agentic-engineering.html">agentic engineering documentation</a>.</p>
 </div>
 
 <nav class="toc">
@@ -321,6 +326,8 @@
     <li><a href="#local-dev">Local Development</a></li>
     <li><a href="#shell-compat">Shell Script Compatibility</a></li>
     <li><a href="TEMPLATES.html">Template Reference</a></li>
+    <li><a href="agentic-engineering.html">Agentic Engineering</a></li>
+    <li><a href="quarkus-migration.html">Quarkus Migration</a></li>
     <li><a href="#license">License</a></li>
   </ul>
 </nav>
@@ -446,6 +453,14 @@
   <div class="feature-card">
     <h4>SCM Integration</h4>
     <p>Git via grgit: clone, branch, commit, push, tag. Release branch workflow. Auto-detected remote URL for POM.</p>
+  </div>
+  <div class="feature-card">
+    <h4><a href="quarkus-migration.html">Quarkus Migration</a></h4>
+    <p>Migrates Quarkus services to a newer Quarkus line (3.20 &rarr; 3.40 &rarr; 4.0) with <code>bin/quarkus-migration.sh</code>: rewrites versions, renamed artifacts, properties and classes, and writes a markdown report of what needs a decision or a review.</p>
+  </div>
+  <div class="feature-card">
+    <h4><a href="agentic-engineering.html">Agentic Engineering</a></h4>
+    <p>Project-type-aware <a href="https://docs.anthropic.com/en/docs/claude-code/overview">Claude Code</a> context via <a href="https://github.com/toolarium/toolarium-agentic-engineering">toolarium-agentic-engineering</a>. The SessionStart hook auto-loads the relevant guideline skills for the declared <code>projectType</code>. Install with <code>cb --install agentic-engineering</code>.</p>
   </div>
 </div>
 

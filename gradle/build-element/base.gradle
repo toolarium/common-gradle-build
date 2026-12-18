@@ -125,10 +125,22 @@ apply from: "${commonGradleBuildElementPath}/base/resourcebundle.gradle"
  ***************************************************************************************/
 apply from: "${commonGradleBuildElementPath}/base/dependencies.gradle"
 
-try {
-	apply from: "${commonGradleBuildElementPath}/base/dependency-check.gradle"
-} catch (Exception e) {
-	printWarn("Ignore dependency-check.gradle!");
+// check the java version first: a failed resolution is reported as gradle problem, even if the exception is caught
+def dependencyCheckMinJava = Integer.parseInt(project.getProperty('dependencyCheckMinJavaVersion').toString().trim())
+def dependencyCheckCurrentJava = Integer.parseInt(JavaVersion.current().getMajorVersion())
+if (dependencyCheckCurrentJava >= dependencyCheckMinJava) {
+	try {
+		apply from: "${commonGradleBuildElementPath}/base/dependency-check.gradle"
+	} catch (Exception e) {
+		printWarn("Ignore dependency-check.gradle!");
+	}
+} else {
+	def dependencyCheckSkipMessage = "Skip dependency-check, it requires Java " + dependencyCheckMinJava + " or newer (current: " + dependencyCheckCurrentJava + ")."
+	if ("true".equalsIgnoreCase(project.getProperty('dependencyCheckEnabled').toString())) {
+		printWarn(dependencyCheckSkipMessage)
+	} else {
+		logInfo(dependencyCheckSkipMessage)
+	}
 }
 
 
@@ -182,7 +194,7 @@ if (project.hasProperty("fatWebSubContext")) {
 	setCommonGradleProperty("fatWebSubContext", trimSlahes("${fatWebSubContext}").toString().trim() + "/")
 }
 
-tasks.matching { it != projectValidation }.all {
+tasks.matching { it != projectValidation }.configureEach {
 	def hasAlreadyExecuted = project.hasProperty('hasProjectValidationExecuted') && project.getProperty('hasProjectValidationExecuted')
 	def found = hasAlreadyExecuted
 	def taskNameString = it.toString()
@@ -230,19 +242,21 @@ tasks.matching { it != projectValidation }.all {
  ***************************************************************************************/
 ext.currentTask = null
 ext.failedTask = null
-def cgbProjectRef = project
-gradle.taskGraph.addTaskExecutionListener(new org.gradle.api.execution.TaskExecutionListener() {
-	void beforeExecute(Task task) {
-		cgbProjectRef.ext.currentTask = task
-	}
-	void afterExecute(Task task, TaskState state) {
-		if (state.failure) {
-			cgbProjectRef.ext.failedTask = task
-		} else {
-			cgbProjectRef.ext.currentTask = null
+if (cgbGradleMajor < 10) {
+	def cgbProjectRef = project
+	gradle.taskGraph.addTaskExecutionListener(new org.gradle.api.execution.TaskExecutionListener() {
+		void beforeExecute(Task task) {
+			cgbProjectRef.ext.currentTask = task
 		}
-	}
-})
+		void afterExecute(Task task, TaskState state) {
+			if (state.failure) {
+				cgbProjectRef.ext.failedTask = task
+			} else {
+				cgbProjectRef.ext.currentTask = null
+			}
+		}
+	})
+}
 
 
 /***************************************************************************************
@@ -255,7 +269,7 @@ abstract class CgbBuildSummaryService
 		           AutoCloseable {
 	Closure onFinish
 	@Override
-	void close() { onFinish?.call() }
+	void close() { if (onFinish != null) { onFinish.call() } }
 }
 
 def cgbBuildFinishLogic = { boolean buildHasFailed ->

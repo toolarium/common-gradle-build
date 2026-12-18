@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [v1.7.0] - 2026-11-06
+## [v1.7.0] - 2026-12-18
 ### Changed
 - Default sonarqube plugin version updated to `7.4.0.8496`.
 - Default asciidoctor plugin version auto-selects `4.0.2` on Gradle 9+ (remains `3.3.2` on Gradle 7/8).
@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New `getCommonGradleProperty(name, default)` helper in `property.gradle` — reads a project property at configuration time and returns a plain serializable value; replaces verbose `project.hasProperty(x) ? project.getProperty(x) : default` patterns framework-wide.
 
 ### Added
+- Agentic engineering support with [toolarium-agentic-engineering](https://github.com/toolarium/toolarium-agentic-engineering) (`docs/agentic-engineering.md`): project-type context for Claude Code and the `.toolarium-agentic-engineering` project file.
+- `organization-config` projects get an `agentic/` folder with samples of the organization layer: `rules.md`, `definition-of-done.md`, `permissions.txt` (deny/ask rules), `skills/`, `project-types/` and `hooks.json.example`. The layer is resolved per project from the git remote, like the build; only the deny/ask rules are merged at install.
+- The generated `agentic/README.md` shows how an organization inherits a general config shared by several organizations (fetched into `parent/` from `cb-custom`) and keeps its deny/ask rules up to date.
+- `organization-config` projects get an inactive data-privacy word list sample `conf/custom-data-protection-words.txt.example` (new template folder `data-privacy`, property `commonGradleTemplateDataPrivacyPath`). No key sample is created, since the key is a secret.
 - CycloneDX Gradle plugin integration (`java/cyclonedx.gradle`).
 - Vulnerability scanner SBOM integration: when a CycloneDX SBOM is available.
 - Vulnerability scanner: findings from OS packages (base image) are tagged with `[os]` in console output, Markdown reports, and AsciiDoc reports (Notes column).

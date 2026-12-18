@@ -32,7 +32,7 @@ java {
 /***************************************************************************************
  * Java cache strategy
  ***************************************************************************************/
-configurations.all { name ->
+configurations.configureEach { name ->
 	if (name.toString().indexOf("quarkusDependency")>=0) { // workaround > v2.8.1.Final
 		// keep default
 	} else {
@@ -116,7 +116,7 @@ tasks.withType(JavaCompile) { compile ->
  ***************************************************************************************/
 jar { jar ->
     duplicatesStrategy = 'exclude' // work around, currendly don't work "$duplicatesStrategy"
-	onlyIf { return project.compileTimestamp != null }
+	onlyIf { return compileTimestamp != null }
 
 	logInfo("Set project root package name to [" + colorize(HIGHLITE_LEVEL, projectRootPackageName) + colorize(INFO_LEVEL, "]  -> ") + colorize(HIGHLITE_LEVEL, sourceSets.main.allJava.srcDirs))
 
@@ -196,7 +196,7 @@ jar { jar ->
 task createMeateInfFiles() {
 	group = 'Build'
 	description = 'Prepares additional files for META-INF jar folder.'
-	onlyIf { return project.compileTimestamp != null }
+	onlyIf { return compileTimestamp != null }
 
 	def metaInfDir = project.file("$commonGradleResourcebundleOutputPath/META-INF")
 	doFirst {
@@ -212,7 +212,7 @@ jar.dependsOn(createMeateInfFiles)
 task sourcesJar(type: Jar, dependsOn: classes) { jar ->
 	group = 'Build'
 	description = 'Assembles the sources into a jar file'
-	onlyIf { return project.compileTimestamp != null }
+	onlyIf { return compileTimestamp != null }
 
 	def configDirectoryName = project.getProperty("configDirectoryName")
 	def configDirectory = project.getProperty("configDirectory")

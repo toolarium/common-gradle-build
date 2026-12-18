@@ -174,24 +174,31 @@ ext.replaceFilesInPathWithSlahes = { filePath, fileExtension, sourcePattern, rep
 task buildFatWebJar {  ->
 	onlyIf { return validBuild }
 
+	def wjHasClassifier = project.hasProperty("fatWebClassifierContext") && !project.getProperty("fatWebClassifierContext").toString().isEmpty()
+	def wjClassifierValue = wjHasClassifier ? project.getProperty("fatWebClassifierContext").toString() : ""
+	def wjHasSubContext = project.hasProperty("fatWebSubContext") && !project.getProperty("fatWebSubContext").toString().isEmpty()
+	def wjSubContextValue = wjHasSubContext ? project.getProperty("fatWebSubContext") : ""
+	def wjHasJarPath = project.hasProperty("fatWebJarPathName") && !project.getProperty("fatWebJarPathName").toString().isEmpty()
+	def wjJarPathValue = wjHasJarPath ? project.getProperty("fatWebJarPathName") : "web"
+	def wjProjectName = project.name
+	def wjProjectVersion = project.version
+	def wjCreateFatJar = project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")
+	def wjProjectRootDir = "${project.rootDir}"
 	doLast {
 		def fatWebClassifierContext = ""
-		if (project.hasProperty("fatWebClassifierContext") && !project.getProperty("fatWebClassifierContext").toString().isEmpty()) {
-			fatWebClassifierContext = "-" + project.getProperty("fatWebClassifierContext")
+		if (wjHasClassifier) {
+			fatWebClassifierContext = "-" + wjClassifierValue
 		}
 
 		def fatWebSubContext = ""
-		if (project.hasProperty("fatWebSubContext") && !project.getProperty("fatWebSubContext").toString().isEmpty()) {
-			fatWebSubContext = project.getProperty("fatWebSubContext")
+		if (wjHasSubContext) {
+			fatWebSubContext = wjSubContextValue
 		}
 
-		def fatWebJarPathName = "web"
-		if (project.hasProperty("fatWebJarPathName") && !project.getProperty("fatWebJarPathName").toString().isEmpty()) {
-			fatWebJarPathName = project.getProperty("fatWebJarPathName")
-		}
+		def fatWebJarPathName = wjJarPathValue
 
-        def fatWebFilename = "${gradleBuildDirectory}/libs/${project.name}-${project.version}${fatWebClassifierContext}.jar"
-		if (project.hasProperty('createFatJar') && project.getProperty('createFatJar').toString().trim().equalsIgnoreCase("true")) {
+        def fatWebFilename = "${gradleBuildDirectory}/libs/${wjProjectName}-${wjProjectVersion}${fatWebClassifierContext}.jar"
+		if (wjCreateFatJar) {
 			printInfo("> Create web fat-jar " + colorize(HIGHLITE_LEVEL, "${fatWebFilename}".replace('\\', '/').replace("$gradleBuildDirectory/", "")) + "...")
 			def distWebPath = "${gradleBuildDirectory}/$fatWebJarPathName"
             mkdir "$distWebPath"
@@ -225,10 +232,10 @@ task buildFatWebJar {  ->
 
 					def filesReplaced = []
 					if ("$fatWebSubContextReplqacement".toString().equals("/")) {
-						filesReplaced += replaceFilesInPathWithSlahes("${project.rootDir}".replace('\\', '/') + "/${distWebPath}/${commonGradleBuildDistName}/".toString(), null, "/" + trimSlahes("${dockerSubPathAccess}").toString().trim(), "$fatWebSubContextReplqacement")
-						//filesReplaced += replaceFilesInPath("${project.rootDir}".replace('\\', '/') + "/${distWebPath}/${commonGradleBuildDistName}/".toString(), null, "/${dockerSubPathAccess}", "$fatWebSubContextReplqacement")
+						filesReplaced += replaceFilesInPathWithSlahes("${wjProjectRootDir}".replace('\\', '/') + "/${distWebPath}/${commonGradleBuildDistName}/".toString(), null, "/" + trimSlahes("${dockerSubPathAccess}").toString().trim(), "$fatWebSubContextReplqacement")
+						//filesReplaced += replaceFilesInPath("${wjProjectRootDir}".replace('\\', '/') + "/${distWebPath}/${commonGradleBuildDistName}/".toString(), null, "/${dockerSubPathAccess}", "$fatWebSubContextReplqacement")
 					} else {
-						filesReplaced += replaceFilesInPathWithSlahes("${project.rootDir}".replace('\\', '/') + "/${distWebPath}/${commonGradleBuildDistName}/".toString(), null, trimSlahes("${dockerSubPathAccess}").toString().trim(), "$fatWebSubContextReplqacement")
+						filesReplaced += replaceFilesInPathWithSlahes("${wjProjectRootDir}".replace('\\', '/') + "/${distWebPath}/${commonGradleBuildDistName}/".toString(), null, trimSlahes("${dockerSubPathAccess}").toString().trim(), "$fatWebSubContextReplqacement")
 					}
 					logInfo("  -> Updated files " + colorize(HIGHLITE_LEVEL, "" + filesReplaced) + colorize(INFO_LEVEL, "."))
 					printInfo("  -> Updated " + colorize(HIGHLITE_LEVEL, "" + filesReplaced.size()) + " file(s).")
@@ -265,12 +272,14 @@ if (project.hasProperty('createFatJar') && project.getProperty('createFatJar').t
 		compression = Compression.GZIP
 		//from jar.archivePath
 	}
-	artifacts {
-		archives(targetFatJar.archiveFile) {
-			name = "${project.name}-${project.version}"
-			type = "${fatJarPackageType}"
-			extension = "${fatJarPackageType}"
-			builtBy targetFatJar
+	if (cgbGradleMajor < 10) {
+		artifacts {
+			archives(targetFatJar.archiveFile) {
+				name = "${project.name}-${project.version}"
+				type = "${fatJarPackageType}"
+				extension = "${fatJarPackageType}"
+				builtBy targetFatJar
+			}
 		}
 	}	
     buildFatWebJar.dependsOn targetFatJar
