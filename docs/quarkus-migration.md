@@ -8,27 +8,42 @@ Every Java file is a single source file without dependencies, started with the J
 
 | File | Purpose |
 |------|---------|
-| `bin/quarkus-migration.sh` | Wrapper for Linux / macOS / Git Bash (LF, executable) |
-| `bin/quarkus-migration.bat` | Wrapper for Windows (CRLF) |
 | `bin/quarkus-migration/QuarkusMigrationLauncher.java` | Selects the target line and chains the migrations |
 | `bin/quarkus-migration/3.40/QuarkusMigration.java` | Migration 3.20 LTS → 3.40 |
 | `bin/quarkus-migration/4.0/QuarkusMigration.java` | Migration 3.40 LTS → 4.0 |
-| `test/quarkus-migration/quarkus-migration-launcher-test.sh` | Tests of the launcher and the wrapper |
+| `gradle/quarkus.gradle` | Starts the migration in the build (`validateQuarkusVersion`) |
+| `test/quarkus-migration/quarkus-migration-launcher-test.sh` | Tests of the launcher, end to end called as the build does |
 | `test/quarkus-migration/<line>/quarkus-migration-test.sh` | Tests of one migration |
 | `test/quarkus-migration/<line>/fixture/` | The services before the migration |
 | `test/quarkus-migration/<line>/expected/` | The services after the migration |
 
-## Usage
+## Started by the Build
+
+The build starts the migration itself, the same way it updates the Quarkus version: every build of a Quarkus service compares its `quarkusPluginVersion` with `defaultQuarkusPluginVersion` (see `gradle/build-element/base/defaults.gradle`).
+
+| Service | Build |
+|---------|-------|
+| Older, on the same line (e.g. 3.20.6.1 → 3.20.6.2) | Updates `quarkusPluginVersion` in `gradle.properties` |
+| Older, with a migration line up to the default (e.g. 3.20 → 3.40) | Runs the migration with `--apply`, writes `quarkus-migration.md` to the service and stops: review the changes (`git diff`) and the report, then restart the build |
+| Uncommitted git changes | No migration: a warning, the build goes on with the current version; the next build after a commit migrates |
+| Release build | No migration: a warning |
+| Older than 3.x | The update of 2.x → 3.x as before (`javax` → `jakarta`) |
+
+The migration needs Gradle running on Java 17 or newer and takes the Java of the build. A migration line is rolled out by raising `defaultQuarkusPluginVersion` (e.g. to `3.40.2.1`); new projects get this version as well. Delete `quarkus-migration.md` after the review.
+
+## Dry Run by Hand
+
+To see in advance what would change, e.g. for all services in a folder before raising `defaultQuarkusPluginVersion`, start the launcher directly (Java 17+; `<cgb>` is the common-gradle-build folder):
 
 ```bash
 # dry run to the default line (3.40): nothing is written, the markdown report lists what would change
-bin/quarkus-migration.sh ~/projects
+java -Dstdout.encoding=UTF-8 -Dquarkus.migration.home=<cgb>/bin/quarkus-migration <cgb>/bin/quarkus-migration/QuarkusMigrationLauncher.java ~/projects
 
-# write the changes up to 4.0 (3.20 services run 3.40 first) and keep the report
-bin/quarkus-migration.sh 4 --apply --report quarkus-migration.md ~/projects
+# dry run up to 4.0 (3.20 services run 3.40 first), the report written to a file
+java -Dstdout.encoding=UTF-8 -Dquarkus.migration.home=<cgb>/bin/quarkus-migration <cgb>/bin/quarkus-migration/QuarkusMigrationLauncher.java 4 --report quarkus-migration.md ~/projects
 ```
 
-A directory is either a service or a parent directory whose sub directories are services.
+A directory is either a service or a parent directory whose sub directories are services. `--apply` writes the changes, as the build does.
 
 | Argument | Target |
 |----------|--------|
@@ -91,7 +106,7 @@ A new migration gets its own directory `bin/quarkus-migration/<line>/` with a `Q
 ## Tests
 
 ```bash
-bash test/quarkus-migration/quarkus-migration-launcher-test.sh   # target selection, version check, chaining, the wrapper
+bash test/quarkus-migration/quarkus-migration-launcher-test.sh   # target selection, version check, chaining, end to end
 bash test/quarkus-migration/3.40/quarkus-migration-test.sh       # the 3.40 migration
 bash test/quarkus-migration/4.0/quarkus-migration-test.sh        # the 4.0 migration
 ```

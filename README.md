@@ -468,17 +468,9 @@ Set `CB_DISABLE_GIT_CLEANUP=true` as an environment variable to disable this fea
 
 ### Quarkus Migration
 
-`bin/quarkus-migration.sh` (Windows: `bin\quarkus-migration.bat`) migrates Quarkus services to a newer Quarkus line (3.20 → 3.40 → 4.0). It reads the `quarkusPluginVersion` of every service, rewrites the mechanical changes (versions, renamed artifacts, properties and classes) and writes a markdown report of what needs a decision or a review. It needs Java 17+ and nothing has to be built.
+The build migrates Quarkus services to a newer Quarkus line (3.20 → 3.40 → 4.0) by itself. When `defaultQuarkusPluginVersion` is on a newer line than the service's `quarkusPluginVersion`, the build runs the migration (`bin/quarkus-migration/`): it rewrites the mechanical changes (versions, renamed artifacts, properties and classes), writes `quarkus-migration.md` with what needs a decision or a review, and stops so you can review the changes (`git diff`) and restart. A service with uncommitted changes is not migrated until they are committed. The migration needs Gradle running on Java 17+.
 
-```bash
-# dry run to the default line (3.40): nothing is written, the report lists what would change
-bin/quarkus-migration.sh ~/projects
-
-# write the changes up to 4.0 (3.20 services run 3.40 first) and keep the report
-bin/quarkus-migration.sh 4 --apply --report quarkus-migration.md ~/projects
-```
-
-See [docs/quarkus-migration.md](docs/quarkus-migration.md) for the targets, the rules per line and how to add a migration.
+See [docs/quarkus-migration.md](docs/quarkus-migration.md) for the behaviour, a dry run by hand, the rules per line and how to add a migration.
 
 ---
 

@@ -24,8 +24,8 @@
 #########################################################################
 #
 # Tests bin/quarkus-migration/QuarkusMigrationLauncher.java against stub
-# migrations (3.40, 4.0, 4.1, 4.10), and the real wrapper
-# bin/quarkus-migration.sh with the real migrations end to end:
+# migrations (3.40, 4.0, 4.1, 4.10), and the launcher with the real
+# migrations end to end, called as the build does (validateQuarkusVersion):
 #
 #   - target:   none -> 3.40, a line, a major (newest line, numeric
 #               4.10 > 4.9), an exact version (--target), unknown
@@ -50,7 +50,7 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 LAUNCHER="$ROOT_DIR/bin/quarkus-migration/QuarkusMigrationLauncher.java"
-WRAPPER="$ROOT_DIR/bin/quarkus-migration.sh"
+MIGRATION_HOME="$ROOT_DIR/bin/quarkus-migration"
 
 JAVA="java"
 [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ] && JAVA="$JAVA_HOME/bin/java"
@@ -270,21 +270,22 @@ fi
 rc=$?
 if [ "$rc" -eq 2 ] && grep -qF "quarkus.migration.home is not set" "$WORK_DIR/err.txt"; then pass "missing home property"; else fail "missing home property (exit $rc)"; fi
 
-# end to end: the real wrapper and the real migrations, a 3.20 service migrated to 4
+# end to end: the launcher with the real migrations, called as the build does, a 3.20 service migrated to 4
+run_real() { "$JAVA" "$JAVA_ENCODING" "-Dquarkus.migration.home=$MIGRATION_HOME" "$LAUNCHER" "$@"; }
 E2E="$WORK_DIR/e2e"
 mkdir -p "$E2E"
 cp -r "$SCRIPT_DIR/3.40/fixture/service-a" "$SCRIPT_DIR/4.0/fixture/service-new" "$E2E/"
-"$WRAPPER" 4 "$E2E" > "$WORK_DIR/out.txt" 2> "$WORK_DIR/err.txt"
-assert_out "| service-a | 3.20.6.2 | 3.20.6.2 → 3.40 → 4.0 | migrate |" "wrapper: 3.20 service chained to 4.0"
-assert_out "| service-a | 3.40.2.1 | 1 |" "wrapper: dry run of 4.0 reports on the 3.40 result"
-"$WRAPPER" 4 --apply "$E2E" > "$WORK_DIR/out.txt" 2> "$WORK_DIR/err.txt"
+run_real 4 "$E2E" > "$WORK_DIR/out.txt" 2> "$WORK_DIR/err.txt"
+assert_out "| service-a | 3.20.6.2 | 3.20.6.2 → 3.40 → 4.0 | migrate |" "end to end: 3.20 service chained to 4.0"
+assert_out "| service-a | 3.40.2.1 | 1 |" "end to end: dry run of 4.0 reports on the 3.40 result"
+run_real 4 --apply "$E2E" > "$WORK_DIR/out.txt" 2> "$WORK_DIR/err.txt"
 if diff -r -x gradle.properties -x .gradle "$SCRIPT_DIR/3.40/expected/service-a" "$E2E/service-a" > /dev/null && grep -qF "quarkusPluginVersion     = 4.0.2.1" "$E2E/service-a/gradle.properties"; then
-    pass "wrapper: --apply writes 3.40 and 4.0"
+    pass "end to end: --apply writes 3.40 and 4.0"
 else
-    fail "wrapper: --apply writes 3.40 and 4.0"
+    fail "end to end: --apply writes 3.40 and 4.0"
 fi
-"$WRAPPER" "$E2E" > "$WORK_DIR/out.txt" 2> "$WORK_DIR/err.txt"
-assert_out "| service-a | 4.0.2.1 | – | already on Quarkus 4.0.2.1 (target 3.40), nothing to migrate |" "wrapper: no version on a 4.0 service stops with a message"
+run_real "$E2E" > "$WORK_DIR/out.txt" 2> "$WORK_DIR/err.txt"
+assert_out "| service-a | 4.0.2.1 | – | already on Quarkus 4.0.2.1 (target 3.40), nothing to migrate |" "end to end: no version on a 4.0 service stops with a message"
 
 echo
 if [ "$FAILURES" -eq 0 ]; then

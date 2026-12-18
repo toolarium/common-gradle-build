@@ -73,6 +73,115 @@ project.ext.set("useJUnit", false)
 
 
 /***************************************************************************************
+ * Returns the folder of the quarkus migration (bin/quarkus-migration of the
+ * common-gradle-build), or null if it is not available
+ ***************************************************************************************/
+ext.quarkusMigrationHome = { ->
+	def candidates = []
+	if (project.hasProperty('commonGradleBuildHome') && project.getProperty('commonGradleBuildHome') != null) {
+		candidates.add("" + project.getProperty('commonGradleBuildHome') + "/bin/quarkus-migration")
+	}
+
+	// local development: the commonGradleBuildUrl points to the gradle folder of a checkout
+	if (project.hasProperty('commonGradleBuildUrl') && ("" + project.getProperty('commonGradleBuildUrl')).startsWith("file:")) {
+		try {
+			candidates.add(new File(new URI(("" + project.getProperty('commonGradleBuildUrl')).replace(' ', '%20'))).getParent() + "/bin/quarkus-migration")
+		} catch (Exception e) {
+			logInfo("Could not resolve the quarkus migration from " + project.getProperty('commonGradleBuildUrl') + ": " + e.getMessage())
+		}
+	}
+
+	return candidates.find { new File(it, "QuarkusMigrationLauncher.java").canRead() }
+}
+
+
+/***************************************************************************************
+ * Returns the quarkus migration lines (e.g. 3.40, 4.0) above the current version up to
+ * the target version, sorted; empty if there is no migration in between
+ ***************************************************************************************/
+ext.quarkusMigrationLines = { migrationHome, currentVersion, targetVersion ->
+	def lines = []
+	if (migrationHome == null || currentVersion == null || targetVersion == null) {
+		return lines
+	}
+
+	def compareLine = { a, b -> (a[0] <=> b[0]) ?: (a[1] <=> b[1]) }
+	def current = [currentVersion.getMajorNumber() as int, currentVersion.getMinorNumber() as int]
+	def target = [targetVersion.getMajorNumber() as int, targetVersion.getMinorNumber() as int]
+	new File(migrationHome).eachDir { dir ->
+		def matcher = dir.name =~ /^(\d+)\.(\d+)$/
+		if (matcher.matches()) {
+			def line = [matcher.group(1) as int, matcher.group(2) as int]
+			if (compareLine(line, current) > 0 && compareLine(line, target) <= 0) {
+				lines.add(line)
+			}
+		}
+	}
+	return lines.sort(compareLine).collect { "" + it[0] + "." + it[1] }
+}
+
+
+/***************************************************************************************
+ * Migrates the project to the defaultQuarkusPluginVersion with the quarkus migration
+ * (bin/quarkus-migration): the changes are applied directly and listed in
+ * quarkus-migration.md; the build stops to review them. Not started with uncommitted
+ * changes or in a release build.
+ ***************************************************************************************/
+ext.migrateQuarkusVersion = { migrationHome ->
+	def fromVersion = ("" + quarkusPluginVersion).trim()
+	def toVersion = ("" + defaultQuarkusPluginVersion).trim()
+	def projDir = project.projectDir
+	def migrationMessage = "" + colorize(WARN_LEVEL, "Quarkus") + " version " + colorize(HIGHLITE_LEVEL, fromVersion) + " has to be migrated to " + colorize(HIGHLITE_LEVEL, toVersion)
+
+	if (project.hasProperty('isReleaseUpdateVersion') && "true".equalsIgnoreCase("" + project.getProperty('isReleaseUpdateVersion'))) {
+		printWarn(migrationMessage + ": the migration is not started in a release build.")
+		return
+	}
+
+	if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
+		printWarn(migrationMessage + ": the migration needs Gradle running on Java 17 or newer (current: " + JavaVersion.current() + ").")
+		return
+	}
+
+	// uncommitted changes: the migration must not mix with them
+	try {
+		def gitStatus = new StringBuilder()
+		def gitExitCode = execRawCommand(["git", "status", "--porcelain", "--", "."], 60000, gitStatus, null, projDir)
+		if (gitExitCode == 0 && !gitStatus.toString().trim().isEmpty()) {
+			printWarn(migrationMessage + ": commit or stash your changes first, the next build starts the migration.")
+			return
+		}
+	} catch (Exception e) {
+		logInfo("Could not check the git status (no git): " + e.getMessage())
+	}
+
+	def reportFile = new File(projDir, "quarkus-migration.md")
+	def javaCommand = new File(System.getProperty("java.home"), "bin/java").toString()
+	def output = new StringBuilder()
+	def errors = new StringBuilder()
+	printInfo("> " + colorize(WARN_LEVEL, "Quarkus") + " version " + colorize(HIGHLITE_LEVEL, fromVersion) + " is migrated to " + colorize(HIGHLITE_LEVEL, toVersion) + "...")
+	def exitCode = execRawCommand([javaCommand, "-Dstdout.encoding=UTF-8", "-Dquarkus.migration.home=" + migrationHome,
+	                               migrationHome + "/QuarkusMigrationLauncher.java", toVersion, "--apply", "--report", reportFile.toString(), projDir.toString()],
+	                              -1, output, errors, projDir)
+
+	def migratedVersion = readPropertiesFile(gradlePropertiesFile).getProperty("quarkusPluginVersion")
+	migratedVersion = (migratedVersion == null) ? "" : migratedVersion.trim()
+	if (exitCode != 0) {
+		printWarn(migrationMessage + ": the migration failed (exit code " + exitCode + "), see " + reportFile.name + " and git diff." + NELINE + errors)
+		ext.validBuild = false
+		ext.validBuildMessage = "The Quarkus migration failed: review or revert the changes (git diff), then restart the build!"
+	} else if (migratedVersion.isEmpty() || migratedVersion == fromVersion) {
+		printWarn(migrationMessage + ": the migration changed nothing, see " + reportFile.name + "." + NELINE + errors)
+	} else {
+		addCommonGradlePropertyList("changedFileSet", gradlePropertiesFile)
+		printInfo("> " + colorize(WARN_LEVEL, "Quarkus") + " version " + colorize(HIGHLITE_LEVEL, fromVersion) + " is migrated to " + colorize(HIGHLITE_LEVEL, migratedVersion) + ": review the changes (git diff) and " + reportFile.name + ".")
+		ext.validBuild = false
+		ext.validBuildMessage = "Please review the Quarkus migration (git diff, " + reportFile.name + ") and restart the build!"
+	}
+}
+
+
+/***************************************************************************************
  * Validate the quarkus version
  ***************************************************************************************/
 ext.validateQuarkusVersion = { ->
@@ -141,7 +250,23 @@ ext.validateQuarkusVersion = { ->
 				}
 
 				def minDefaultVersion = parseReleaseVersion(defaultQuarkusPluginVersion);
-				if (currentVersion.compareTo(minDefaultVersion) < 0) {
+
+				// a new quarkus line with a migration (e.g. 3.20 -> 3.40): the migration rewrites the project;
+				// older than 3.x keeps the update below (javax -> jakarta)
+				def migrationLines = []
+				if (currentVersion.compareTo(minDefaultVersion) < 0 && currentVersion.getMajorNumber() >= 3) {
+					def migrationHome = quarkusMigrationHome()
+					migrationLines = quarkusMigrationLines(migrationHome, currentVersion, minDefaultVersion)
+					if (!migrationLines.isEmpty()) {
+						printQuarkusVersion = false
+						logInfo("Quarkus migration " + migrationLines + " from " + migrationHome + ".")
+						migrateQuarkusVersion(migrationHome)
+					}
+				}
+
+				if (!migrationLines.isEmpty()) {
+					// done by the migration
+				} else if (currentVersion.compareTo(minDefaultVersion) < 0) {
 					printQuarkusVersion = false
 					def quarkusWarningMessage = "" + colorize(WARN_LEVEL, "Quarkus") + " version " + colorize(HIGHLITE_LEVEL, quarkusPluginVersion) + " has to be updated to " + colorize(HIGHLITE_LEVEL, defaultQuarkusPluginVersion) + ".";
 					try {		

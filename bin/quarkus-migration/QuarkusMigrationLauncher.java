@@ -57,8 +57,9 @@ import java.util.stream.Stream;
  *
  * <p>With {@code --apply} the uncommitted git changes are checked once before the first migration, the migrations
  * then write one after the other. A dry run of a chain applies the earlier migrations to a temporary copy of the
- * service, so the later ones report on the migrated state. It is started by {@code bin/quarkus-migration.sh} and
- * {@code bin/quarkus-migration.bat}, which pass the migration directory as system property {@value #HOME_PROPERTY}.</p>
+ * service, so the later ones report on the migrated state. It is started by the build ({@code validateQuarkusVersion}
+ * in {@code gradle/quarkus.gradle}) or by hand with the Java source launcher; both pass the migration directory as
+ * system property {@value #HOME_PROPERTY}.</p>
  */
 public final class QuarkusMigrationLauncher {
 
@@ -109,7 +110,7 @@ public final class QuarkusMigrationLauncher {
     public static void main(String[] args) {
         String home = System.getProperty(HOME_PROPERTY);
         if (home == null || home.isBlank()) {
-            System.err.println("The system property " + HOME_PROPERTY + " is not set, start the migration with bin/quarkus-migration.sh or .bat.");
+            System.err.println("The system property " + HOME_PROPERTY + " is not set: java -D" + HOME_PROPERTY + "=<bin/quarkus-migration> QuarkusMigrationLauncher.java ...");
             System.exit(EXIT_USAGE);
         }
 

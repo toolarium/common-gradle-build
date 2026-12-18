@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vulnerability scanner SBOM integration: when a CycloneDX SBOM is available.
 - Vulnerability scanner: findings from OS packages (base image) are tagged with `[os]` in console output, Markdown reports, and AsciiDoc reports (Notes column).
 
+- Quarkus migration (`bin/quarkus-migration/`, `docs/quarkus-migration.md`): migrates Quarkus services to a newer line (3.20 → 3.40 → 4.0), started by the build — when `defaultQuarkusPluginVersion` is on a newer line with a migration, `validateQuarkusVersion` applies it, writes `quarkus-migration.md` and stops for the review; not with uncommitted changes or in a release build. No wrapper scripts.
+
 ### Fixed
 - Security: updated Jackson dependency pins.
 - Security: updated Netty pins for Quarkus.

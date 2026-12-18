@@ -86,27 +86,47 @@
 <tr><th>File</th><th>Purpose</th></tr>
 </thead>
 <tbody>
-<tr><td><code>bin/quarkus-migration.sh</code></td><td>Wrapper for Linux / macOS / Git Bash (LF, executable)</td></tr>
-<tr><td><code>bin/quarkus-migration.bat</code></td><td>Wrapper for Windows (CRLF)</td></tr>
 <tr><td><code>bin/quarkus-migration/QuarkusMigrationLauncher.java</code></td><td>Selects the target line and chains the migrations</td></tr>
 <tr><td><code>bin/quarkus-migration/3.40/QuarkusMigration.java</code></td><td>Migration 3.20 LTS &rarr; 3.40</td></tr>
 <tr><td><code>bin/quarkus-migration/4.0/QuarkusMigration.java</code></td><td>Migration 3.40 LTS &rarr; 4.0</td></tr>
-<tr><td><code>test/quarkus-migration/quarkus-migration-launcher-test.sh</code></td><td>Tests of the launcher and the wrapper</td></tr>
+<tr><td><code>gradle/quarkus.gradle</code></td><td>Starts the migration in the build (<code>validateQuarkusVersion</code>)</td></tr>
+<tr><td><code>test/quarkus-migration/quarkus-migration-launcher-test.sh</code></td><td>Tests of the launcher, end to end called as the build does</td></tr>
 <tr><td><code>test/quarkus-migration/&lt;line&gt;/quarkus-migration-test.sh</code></td><td>Tests of one migration</td></tr>
 <tr><td><code>test/quarkus-migration/&lt;line&gt;/fixture/</code></td><td>The services before the migration</td></tr>
 <tr><td><code>test/quarkus-migration/&lt;line&gt;/expected/</code></td><td>The services after the migration</td></tr>
 </tbody>
 </table>
 
-<h2>Usage</h2>
+<h2>Started by the Build</h2>
+
+<p>The build starts the migration itself, the same way it updates the Quarkus version: every build of a Quarkus service compares its <code>quarkusPluginVersion</code> with <code>defaultQuarkusPluginVersion</code> (see <code>gradle/build-element/base/defaults.gradle</code>).</p>
+
+<table>
+<thead>
+<tr><th>Service</th><th>Build</th></tr>
+</thead>
+<tbody>
+<tr><td>Older, on the same line (e.g. 3.20.6.1 &rarr; 3.20.6.2)</td><td>Updates <code>quarkusPluginVersion</code> in <code>gradle.properties</code></td></tr>
+<tr><td>Older, with a migration line up to the default (e.g. 3.20 &rarr; 3.40)</td><td>Runs the migration with <code>--apply</code>, writes <code>quarkus-migration.md</code> to the service and stops: review the changes (<code>git diff</code>) and the report, then restart the build</td></tr>
+<tr><td>Uncommitted git changes</td><td>No migration: a warning, the build goes on with the current version; the next build after a commit migrates</td></tr>
+<tr><td>Release build</td><td>No migration: a warning</td></tr>
+<tr><td>Older than 3.x</td><td>The update of 2.x &rarr; 3.x as before (<code>javax</code> &rarr; <code>jakarta</code>)</td></tr>
+</tbody>
+</table>
+
+<p>The migration needs Gradle running on Java 17 or newer and takes the Java of the build. A migration line is rolled out by raising <code>defaultQuarkusPluginVersion</code> (e.g. to <code>3.40.2.1</code>); new projects get this version as well. Delete <code>quarkus-migration.md</code> after the review.</p>
+
+<h2>Dry Run by Hand</h2>
+
+<p>To see in advance what would change, e.g. for all services in a folder before raising <code>defaultQuarkusPluginVersion</code>, start the launcher directly (Java 17+; <code>&lt;cgb&gt;</code> is the common-gradle-build folder):</p>
 
 <pre><code># dry run to the default line (3.40): nothing is written, the markdown report lists what would change
-bin/quarkus-migration.sh ~/projects
+java -Dstdout.encoding=UTF-8 -Dquarkus.migration.home=&lt;cgb&gt;/bin/quarkus-migration &lt;cgb&gt;/bin/quarkus-migration/QuarkusMigrationLauncher.java ~/projects
 
-# write the changes up to 4.0 (3.20 services run 3.40 first) and keep the report
-bin/quarkus-migration.sh 4 --apply --report quarkus-migration.md ~/projects</code></pre>
+# dry run up to 4.0 (3.20 services run 3.40 first), the report written to a file
+java -Dstdout.encoding=UTF-8 -Dquarkus.migration.home=&lt;cgb&gt;/bin/quarkus-migration &lt;cgb&gt;/bin/quarkus-migration/QuarkusMigrationLauncher.java 4 --report quarkus-migration.md ~/projects</code></pre>
 
-<p>A directory is either a service or a parent directory whose sub directories are services.</p>
+<p>A directory is either a service or a parent directory whose sub directories are services. <code>--apply</code> writes the changes, as the build does.</p>
 
 <table>
 <thead>
@@ -188,7 +208,7 @@ bin/quarkus-migration.sh 4 --apply --report quarkus-migration.md ~/projects</cod
 
 <h2>Tests</h2>
 
-<pre><code>bash test/quarkus-migration/quarkus-migration-launcher-test.sh   # target selection, version check, chaining, the wrapper
+<pre><code>bash test/quarkus-migration/quarkus-migration-launcher-test.sh   # target selection, version check, chaining, end to end
 bash test/quarkus-migration/3.40/quarkus-migration-test.sh       # the 3.40 migration
 bash test/quarkus-migration/4.0/quarkus-migration-test.sh        # the 4.0 migration</code></pre>
 

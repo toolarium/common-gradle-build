@@ -134,9 +134,9 @@ Scaffolding templates (~90 files) for new projects: build files, Dockerfiles, Ku
 
 ## Quarkus Migration Tool (`bin/`)
 
-- `bin/quarkus-migration.sh` / `.bat` wrap `bin/quarkus-migration/QuarkusMigrationLauncher.java`, which chains the per-line migrations `bin/quarkus-migration/<line>/QuarkusMigration.java` (single-file Java source launcher, no dependencies, no build). See `docs/quarkus-migration.md`.
+- The build starts `bin/quarkus-migration/QuarkusMigrationLauncher.java` (`migrateQuarkusVersion` in `gradle/quarkus.gradle`, no wrapper scripts), which chains the per-line migrations `bin/quarkus-migration/<line>/QuarkusMigration.java` (single-file Java source launcher, no dependencies, no build). See `docs/quarkus-migration.md`.
 - Script headers (`.sh` with `#`, `.bat` with `::`): separator, file name, GPL copyright block, separator, script-specific description/usage, separator, two blank lines. Java sources use the `.gradle` file header.
-- Report output must be platform-independent: file paths go through `reportPath()` (always `/`), and stdout is UTF-8 (`-Dstdout.encoding=UTF-8` in the `.sh` wrapper, in the launcher's child processes and in the tests).
+- Report output must be platform-independent: file paths go through `reportPath()` (always `/`), and stdout is UTF-8 (`-Dstdout.encoding=UTF-8` in the build's call, in the launcher's child processes and in the tests).
 - Keep `DEFAULT_LINE` (launcher) and `DEFAULT_TARGET_VERSION` (each migration) in step with `defaultQuarkusPluginVersion` in `defaults.gradle`.
 
 ## Testing Project Type (Playwright)
