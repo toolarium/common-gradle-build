@@ -186,6 +186,7 @@ setCommonGradleDefaultPropertyIfNull("changelogSupportReleaseLink", true);
 setCommonGradleDefaultPropertyIfNull("changelogSupportReleaseInfo", true);
 setCommonGradleDefaultPropertyIfNull("changelogSupportLinkInDescription", true);
 setCommonGradleDefaultPropertyIfNull("changelogSupportIdListOnEndOfTheComment", true);
+setCommonGradleDefaultPropertyIfNull("changelogIdCommentCheckExpression", "none"); // identifiers not allowed in changelog comments as regular expression, e.g. ChangelogConfig.IDENTIFIER_IN_CONTENT; none: no check
 setCommonGradleDefaultPropertyIfNull("changelogDefaultType", ""); // FIXED
 setCommonGradleDefaultPropertyIfNull("changelogDefaultComment", "Small bug fixes.");
 setCommonGradleDefaultPropertyIfNull("changelogReleaseUpdateType", "SECURITY");

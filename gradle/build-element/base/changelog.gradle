@@ -105,6 +105,16 @@ ext.createChangelogConfig = { inputChangelogConfig = null ->
 		if (project.hasProperty("changelogSupportIdListOnEndOfTheComment")) {
 			changelogConfig.setSupportIdListOnEndOfTheComment(project.getProperty("changelogSupportIdListOnEndOfTheComment"));
 		}
+
+		// regular expression of identifiers which are not allowed in a comment (e.g. ABC-1234); none or empty: no check
+		if (project.hasProperty("changelogIdCommentCheckExpression")) {
+			def idCommentCheckExpression = ("" + project.getProperty("changelogIdCommentCheckExpression")).trim()
+			if (idCommentCheckExpression.isEmpty() || "none".equalsIgnoreCase(idCommentCheckExpression)) {
+				changelogConfig.setIdCommentCheckExpression(null);
+			} else {
+				changelogConfig.setIdCommentCheckExpression(idCommentCheckExpression);
+			}
+		}
 	}
 	
 	logInfo("Changelog config: $changelogConfig")	

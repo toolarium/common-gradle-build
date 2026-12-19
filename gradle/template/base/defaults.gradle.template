@@ -75,6 +75,7 @@ setCommonGradleProperty("licenseFile", "$commonGradleBuildHome/$licenseFilename"
 //setCommonGradleProperty("changelogSupportReleaseInfo", true);
 //setCommonGradleProperty("changelogSupportLinkInDescription", true);
 //setCommonGradleProperty("changelogSupportIdListOnEndOfTheComment", true);
+//setCommonGradleProperty("changelogIdCommentCheckExpression", "none");
 //setCommonGradleProperty("changelogDefaultType", ""); // FIXED
 //setCommonGradleProperty("changelogDefaultComment", "Small bug fixes.");
 //setCommonGradleProperty("changelogReleaseUpdateType", "SECURITY");

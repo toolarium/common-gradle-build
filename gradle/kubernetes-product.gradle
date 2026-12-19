@@ -948,59 +948,124 @@ task generateVulnerabilityScannerReport {
 				imageOverview.add([name: img.trim(), crit: 0, high: 0, med: 0, low: 0, denied: true])
 			}
 
+			// rows of cb-container --scan <images> --json, or null if it failed or a row has not the
+			// expected column, e.g. a message instead of a csv row (then trivy scans the image)
+			def readCbContainerJson = { String imageArg, String expectedColumn ->
+				def jsonRows = null
+				try {
+					def jsonCmd = "cb-container --scan ${imageArg} --json"
+					logInfo("Execute: " + colorize(HIGHLITE_LEVEL, jsonCmd) + colorize(INFO_LEVEL, "."))
+					def jsonOutput = new StringBuilder()
+					def jsonErr = new StringBuilder()
+					def jsonExit = execCommand(jsonCmd, -1, jsonOutput, jsonErr)
+					if (jsonExit == 0 && jsonOutput.toString().trim().length() > 0) {
+						def parsed = new groovy.json.JsonSlurper().parseText(jsonOutput.toString().trim())
+						if (parsed instanceof List && parsed.every { it instanceof Map && it.containsKey(expectedColumn) }) {
+							jsonRows = parsed
+						}
+					}
+					if (jsonRows == null) {
+						logInfo("cb-container --json gave no result for ${imageArg}.")
+					}
+				} catch (Exception e) {
+					logInfo("cb-container --json failed for ${imageArg}: " + e.getMessage())
+				}
+				return jsonRows
+			}
+
 			if (!images.isEmpty()) {
-				// try cb-container --scan <all> --csv for the image overview table (cached, fast)
+				// cb-container (if installed) gives the cached scan results: --json prints the rows of --csv,
+				// the image scan and the release SBOM scan merged (a finding of both is listed once)
 				def usedCbContainer = false
+				def cbContainerAvailable = false
 				try {
 					def cbCheck = new StringBuilder()
 					def cbCheckErr = new StringBuilder()
 					def cbCheckExit = execCommand("cb-container --version", 2000, cbCheck, cbCheckErr)
 					if (cbCheckExit == 0 && cbCheck.toString().trim().length() > 0) {
-						def imageListArg = images.collect { it.trim() }.join(",")
-						def csvOutput = new StringBuilder()
-						def csvErr = new StringBuilder()
-						def csvExit = execCommand("cb-container --scan ${imageListArg} --csv", -1, csvOutput, csvErr)
-						if (csvExit == 0 && csvOutput.length() > 0) {
-							csvOutput.toString().trim().eachLine { csvLine ->
-								def cols = csvLine.split(",")
-								if (cols.length >= 5 && !cols[0].equalsIgnoreCase("image")) {
-									def imgName = cols[0].trim()
-									def crit = cols[1].trim().isInteger() ? cols[1].trim().toInteger() : 0
-									def high = cols[2].trim().isInteger() ? cols[2].trim().toInteger() : 0
-									def med  = cols[3].trim().isInteger() ? cols[3].trim().toInteger() : 0
-									def low  = cols[4].trim().isInteger() ? cols[4].trim().toInteger() : 0
-									imageOverview.add([name: imgName, crit: crit, high: high, med: med, low: low, denied: false])
-								}
-							}
-							if (!imageOverview.findAll { !it.denied }.isEmpty()) { usedCbContainer = true }
-						}
+						cbContainerAvailable = true
 					}
 				} catch (Exception ignored) {
 					logInfo("cb-container not available, falling back to trivy per image.")
 				}
 
-				// scan each image with trivy for detailed per-section findings
+				// image overview table: summary rows of cb-container --scan img1,img2 --json
+				// (IMAGE ID, CONTAINER ID, CREATED, CRIT, HIGH, MED, LOW, TAG); one image gives CVE rows instead
+				if (cbContainerAvailable && images.size() > 1) {
+					def summaryRows = readCbContainerJson(images.collect { it.trim() }.join(","), "TAG")
+					if (summaryRows != null) {
+						summaryRows.each { row ->
+							if (row instanceof Map && row.TAG != null && "${row.CRIT}".trim().isInteger()) {
+								def counts = [0, 0, 0, 0]
+								["CRIT", "HIGH", "MED", "LOW"].eachWithIndex { countKey, countIdx ->
+									def countValue = "${row[countKey]}".trim()
+									if (countValue.isInteger()) {
+										counts[countIdx] = countValue.toInteger()
+									}
+								}
+								imageOverview.add([name: "${row.TAG}".trim(), crit: counts[0], high: counts[1], med: counts[2], low: counts[3], denied: false])
+							}
+						}
+						if (!imageOverview.findAll { !it.denied }.isEmpty()) {
+							usedCbContainer = true
+						}
+					}
+				}
+				def severityList = severity.toUpperCase().split(",").collect { it.trim() }
+
 				images.each { image ->
 					def imageName = image.trim()
-					def imgTempFile = "${getCommonGradleBuildTempPath(rootProject.name)}/trivy-report-img.json"
-					def imgFullCmd = "${baseCmd} image ${baseOptions} --output ${imgTempFile} ${imageName}".replaceAll("  ", " ").trim()
-					logInfo("Execute: " + colorize(HIGHLITE_LEVEL, imgFullCmd) + colorize(INFO_LEVEL, "."))
-					def imgStdout = new StringBuilder()
-					execCommand(imgFullCmd, -1, imgStdout, imgStdout)
-					def imgJsonFile = new File(imgTempFile)
-					def imgJsonOutput = (imgJsonFile.exists() && imgJsonFile.length() > 0) ? imgJsonFile.text.trim() : '{"Results":[]}'
-					def imgResult = collectVulnerabilityFindingsFromJson(imgJsonOutput, severity, [])
+					def imgResult = null
+
+					// findings: CVE rows of cb-container --scan <image> --json (CVE_ID, SEVERITY, PACKAGE, INSTALLED, FIXED, TARGET)
+					if (cbContainerAvailable) {
+						def cveRows = readCbContainerJson(imageName, "CVE_ID")
+						if (cveRows != null) {
+							def cbVulnerabilities = []
+							cveRows.each { row ->
+								if (row instanceof Map && row.CVE_ID != null) {
+									// cb-container writes - for no fix available
+									def fixedVersion = ""
+									if (row.FIXED != null && "${row.FIXED}".trim() != "-") {
+										fixedVersion = "${row.FIXED}".trim()
+									}
+									cbVulnerabilities.add([VulnerabilityID: row.CVE_ID, Severity: row.SEVERITY, PkgName: row.PACKAGE, InstalledVersion: row.INSTALLED, FixedVersion: fixedVersion])
+								}
+							}
+							logInfo("Findings of " + colorize(HIGHLITE_LEVEL, imageName) + colorize(INFO_LEVEL, " from cb-container (image scan and release SBOM)."))
+							imgResult = collectVulnerabilityFindingsFromJson(groovy.json.JsonOutput.toJson([Results: [[Vulnerabilities: cbVulnerabilities]]]), severity, [])
+							// cb-container lists all severities: keep the configured ones
+							imgResult.findings = imgResult.findings.findAll { severityList.contains(it.severity) }
+						}
+					}
+
+					// fallback: scan the image with trivy
+					if (imgResult == null) {
+						def imgTempFile = "${getCommonGradleBuildTempPath(rootProject.name)}/trivy-report-img.json"
+						def imgFullCmd = "${baseCmd} image ${baseOptions} --output ${imgTempFile} ${imageName}".replaceAll("  ", " ").trim()
+						logInfo("Execute: " + colorize(HIGHLITE_LEVEL, imgFullCmd) + colorize(INFO_LEVEL, "."))
+						def imgStdout = new StringBuilder()
+						execCommand(imgFullCmd, -1, imgStdout, imgStdout)
+						def imgJsonFile = new File(imgTempFile)
+						def imgJsonOutput = '{"Results":[]}'
+						if (imgJsonFile.exists() && imgJsonFile.length() > 0) {
+							imgJsonOutput = imgJsonFile.text.trim()
+						}
+						imgResult = collectVulnerabilityFindingsFromJson(imgJsonOutput, severity, [])
+						if (imgJsonFile.exists()) {
+							imgJsonFile.delete()
+						}
+					}
 					scanSections.add([label: "Container: ${imageName}", findings: imgResult.findings, whitelistedCount: imgResult.whitelistedCount])
 
-					// if cb-container was unavailable, compute overview counts from trivy findings
-					if (!usedCbContainer) {
+					// overview counts from the findings, if cb-container gave no summary row for the image
+					if (!usedCbContainer || imageOverview.find { !it.denied && it.name == imageName } == null) {
 						def crit = imgResult.findings.count { it.severity == "CRITICAL" }
 						def high = imgResult.findings.count { it.severity == "HIGH" }
 						def med  = imgResult.findings.count { it.severity == "MEDIUM" }
 						def low  = imgResult.findings.count { it.severity == "LOW" }
 						imageOverview.add([name: imageName, crit: crit, high: high, med: med, low: low, denied: false])
 					}
-					if (imgJsonFile.exists()) { imgJsonFile.delete() }
 				}
 			}
 		}
