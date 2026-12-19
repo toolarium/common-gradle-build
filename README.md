@@ -468,9 +468,11 @@ Set `CB_DISABLE_GIT_CLEANUP=true` as an environment variable to disable this fea
 
 ### Quarkus Migration
 
-The build migrates Quarkus services to a newer Quarkus line (3.20 → 3.40 → 4.0) by itself. When `defaultQuarkusPluginVersion` is on a newer line than the service's `quarkusPluginVersion`, the build runs the migration (`bin/quarkus-migration/`): it rewrites the mechanical changes (versions, renamed artifacts, properties and classes), writes `quarkus-migration.md` with what needs a decision or a review, and stops so you can review the changes (`git diff`) and restart. A service with uncommitted changes is not migrated until they are committed. The migration needs Gradle running on Java 17+.
+The build migrates Quarkus services to a newer Quarkus line (3.20 → 3.40 → 4.0) by itself. When `defaultQuarkusPluginVersion` is on a newer line than the service's `quarkusPluginVersion`, the build runs the migration (`gradle/build-element/quarkus/migration/`): it rewrites the mechanical changes (versions, renamed artifacts, properties and classes), writes `quarkus-migration.md` with what needs a decision or a review, and stops so you can review the changes (`git diff`) and restart. The migration needs Gradle running on Java 17+.
 
-See [docs/quarkus-migration.md](docs/quarkus-migration.md) for the behaviour, a dry run by hand, the rules per line and how to add a migration.
+To migrate a single service by hand to the current LTS (`quarkusLtsVersion`, today 3.40.2.1): `cb migrate-quarkus-lts`; add `-Preport` for a dry run that only writes `quarkus-migration.md`.
+
+See [docs/quarkus-migration.md](docs/quarkus-migration.md) for the behaviour, the migration by hand, a dry run of a folder, the rules per line and how to add a migration.
 
 ---
 
@@ -1041,7 +1043,7 @@ Example: `kubernetesQuarkusReadinessCheckPath`, `kubernetesNodeLivenessFailureTh
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `openapiPluginVersion` | `7.2.0` | OpenAPI Generator plugin version |
+| `openapiPluginVersion` | `${defaultOpenapiPluginVersion}` (`7.25.0`) | OpenAPI Generator plugin version |
 | `openapiGeneratorName` | `jaxrs-spec` | Generator type |
 | `openapiLibrary` | `quarkus` | Target library |
 | `openapiUseJakartaEe` | `true` | Use Jakarta EE instead of javax |
@@ -1058,8 +1060,9 @@ Example: `kubernetesQuarkusReadinessCheckPath`, `kubernetesNodeLivenessFailureTh
 
 | Property | Default | Description |
 |----------|---------|-------------|
-| `defaultQuarkusPluginVersion` | `3.20.6` | Quarkus plugin version (controls auto-update) |
-| `quarkusPluginVersion` | `${defaultQuarkusPluginVersion}` | Actual Quarkus version used |
+| `defaultQuarkusPluginVersion` | `3.20.6.2` | Minimum Quarkus version: older services are updated, or migrated if it is on a newer line |
+| `quarkusLtsVersion` | `3.40.2.1` | Quarkus LTS version: target of `cb migrate-quarkus-lts` and version of new projects |
+| `quarkusPluginVersion` | `${quarkusLtsVersion}` | Actual Quarkus version used (set in the service's `gradle.properties`) |
 | `quarkusReleaseUpdateVersion` | `true` | Auto-update Quarkus version on release |
 | `quarkusPlatformGroupId` | `io.quarkus` | Quarkus BOM group ID |
 | `quarkusAppJar` | `quarkus-run.jar` | Quarkus application JAR name |

@@ -48,6 +48,19 @@ if (!project.hasProperty("dockerJavaOptions")) {
 apply from: "${commonGradleBuildUrl}/java-library.gradle"
 apply plugin: 'application'
 
+// the main class: build.gradle sets mainClassName (since Gradle 8 only a project property, no longer the
+// application plugin's), the application plugin (run, start scripts) and the shadow plugin need mainClass.
+// Lazy, because build.gradle sets mainClassName after this script; an explicit application.mainClass wins.
+application {
+	mainClass.convention(project.provider {
+		def applicationMainClassName = null
+		if (project.hasProperty('mainClassName') && !project.getProperty('mainClassName').toString().trim().isEmpty()) {
+			applicationMainClassName = project.getProperty('mainClassName').toString().trim()
+		}
+		return applicationMainClassName
+	})
+}
+
 // default classifier name
 def shadowClassifierContext = ""
 if (project.hasProperty("javaApplicationShadowClassifier") && !project.getProperty("javaApplicationShadowClassifier").toString().isEmpty()) {

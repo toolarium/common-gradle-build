@@ -209,11 +209,13 @@ setCommonGradleProperty("projectIndividualCheckstyleConfiguration", false)
 /***************************************************************************************
  * quarkus plugin version
  * defaultQuarkusPluginVersion is the minimum for all projects of the organization: older
- * projects are updated, or migrated if it is on a newer line (bin/quarkus-migration).
+ * projects are updated, or migrated if it is on a newer line (gradle/build-element/quarkus/migration).
  * Don't set quarkusPluginVersion here: it would apply to all existing projects as well,
  * not only to new ones, without migration and different from their gradle.properties.
+ * quarkusLtsVersion is the target of cb migrate-quarkus-lts and the version of new projects.
  ***************************************************************************************/
 //setCommonGradleProperty("defaultQuarkusPluginVersion", '3.20.6.2')
+//setCommonGradleProperty("quarkusLtsVersion", '3.40.2.1')
 //setCommonGradleProperty("quarkusPluginVersion", "${defaultQuarkusPluginVersion}")
 //setCommonGradleProperty("quarkusReleaseUpdateVersion", true)
 
@@ -362,7 +364,7 @@ setCommonGradleProperty("projectIndividualCheckstyleConfiguration", false)
 //setCommonGradleProperty("kubernetesDatabaseStorage", "100Mi")
  
 //setCommonGradleProperty("kubernetesSupportIdm", true)
-//setCommonGradleProperty("kubernetesIdmImageVersion", "26.7.0")
+//setCommonGradleProperty("kubernetesIdmImageVersion", "26.8.3")
 //setCommonGradleProperty("kubernetesIdmUrlPath", "/auth")
 //setCommonGradleProperty("kubernetesIdmFrontendUrl", "http://app-${projectGroupId}.local/auth")
 //setCommonGradleProperty("kubernetesIdmPort", "8080")

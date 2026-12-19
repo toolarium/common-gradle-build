@@ -23,7 +23,7 @@
 #
 #########################################################################
 #
-# Tests bin/quarkus-migration/4.0/QuarkusMigration.java against the fixture
+# Tests gradle/build-element/quarkus/migration/4.0/QuarkusMigration.java against the fixture
 # services in test/quarkus-migration/4.0/fixture:
 #
 #   - dry run: reports the changes, writes nothing
@@ -47,7 +47,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-TOOL="$ROOT_DIR/bin/quarkus-migration/4.0/QuarkusMigration.java"
+TOOL="$ROOT_DIR/gradle/build-element/quarkus/migration/4.0/QuarkusMigration.java"
 FIXTURE="$SCRIPT_DIR/fixture"
 EXPECTED="$SCRIPT_DIR/expected"
 

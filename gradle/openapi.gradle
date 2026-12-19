@@ -18,7 +18,7 @@
  * You should have received a copy of the GNU General Public License
  * along with Foobar. If not, see <http://www.gnu.org/licenses/>.
  */
-def openapiPluginVersion="7.2.0"
+def openapiPluginVersion="7.25.0"
 if (project.hasProperty('openapiPluginVersion')) {
 	openapiPluginVersion = project.getProperty('openapiPluginVersion')
 }
@@ -95,6 +95,13 @@ setCommonGradleProperty('createSrcTestResourcesDirectory', false)
  ***************************************************************************************/
 ext.validateOpenapiVersion = { ->
 
+	// the version of the project (gradle.properties or defaults.gradle), not the script variable of the plugin
+	// check: that one is set before the defaults are loaded (e.g. at the creation of a new project)
+	def currentPluginVersion = "" + openapiPluginVersion
+	if (project.hasProperty('openapiPluginVersion')) {
+		currentPluginVersion = ("" + project.getProperty('openapiPluginVersion')).trim()
+	}
+
 	boolean printOpenAPIVersion = true;
 	try {
 		def doOpenapiUpdate = true;
@@ -102,13 +109,13 @@ ext.validateOpenapiVersion = { ->
 			doOpenapiUpdate = false;
 		}
 
-		def currentVersion = parseReleaseVersion("${openapiPluginVersion}");		
+		def currentVersion = parseReleaseVersion(currentPluginVersion);		
 		if (currentVersion!=null && doOpenapiUpdate) {
 			if (project.hasProperty('defaultOpenapiPluginVersion')) {
 				def minDefaultVersion = parseReleaseVersion("${defaultOpenapiPluginVersion}");
 				if (currentVersion.compareTo(minDefaultVersion) < 0) {
 					printOpenAPIVersion = false
-					def openapiWarningMessage = "" + colorize(WARN_LEVEL, "OpenAPI-Plugin") + " version " + colorize(HIGHLITE_LEVEL, openapiPluginVersion) + " has to be updated to " + colorize(HIGHLITE_LEVEL, defaultOpenapiPluginVersion) + ".";
+					def openapiWarningMessage = "" + colorize(WARN_LEVEL, "OpenAPI-Plugin") + " version " + colorize(HIGHLITE_LEVEL, currentPluginVersion) + " has to be updated to " + colorize(HIGHLITE_LEVEL, defaultOpenapiPluginVersion) + ".";
 					
 					try {		
 						copyFile(gradlePropertiesFile, gradlePropertiesFile + ".bak")
@@ -118,12 +125,12 @@ ext.validateOpenapiVersion = { ->
 							    if (!line.trim().startsWith("openapiPluginVersion")) {
 									w << line + NELINE
 								} else {
-									w << line.replaceAll(openapiPluginVersion, defaultOpenapiPluginVersion) + NELINE
+									w << line.replace(currentPluginVersion, "" + defaultOpenapiPluginVersion) + NELINE
 								}
 							}
 						}					
 						
-					    openapiWarningMessage = "" + colorize(WARN_LEVEL, "OpenAPI-Plugin") + " version " + colorize(HIGHLITE_LEVEL, openapiPluginVersion) + " is automated updated to " + colorize(HIGHLITE_LEVEL, defaultOpenapiPluginVersion) + ", in gradle.properties.";
+					    openapiWarningMessage = "" + colorize(WARN_LEVEL, "OpenAPI-Plugin") + " version " + colorize(HIGHLITE_LEVEL, currentPluginVersion) + " is automated updated to " + colorize(HIGHLITE_LEVEL, defaultOpenapiPluginVersion) + ", in gradle.properties.";
 					} catch (Exception e) {
 						printWarn("Could not update ${gradlePropertiesFile}:" + e.getMessage())
 						copyFile(gradlePropertiesFile + ".bak", gradlePropertiesFile)
@@ -143,7 +150,7 @@ ext.validateOpenapiVersion = { ->
 					
 					delete gradlePropertiesFile + ".bak"
 				} else {
-					logInfo("Current OpenAPI-Plugin version " + openapiPluginVersion + " is compliant with " + defaultOpenapiPluginVersion + ".")
+					logInfo("Current OpenAPI-Plugin version " + currentPluginVersion + " is compliant with " + defaultOpenapiPluginVersion + ".")
 				}
 			}
 		}
@@ -152,7 +159,7 @@ ext.validateOpenapiVersion = { ->
 	}
 	
 	if (printOpenAPIVersion) {
-		printInfo("> " + colorize(HIGHLITE_LEVEL, "OpenAPI-Plugin") + " version " + colorize(HIGHLITE_LEVEL, openapiPluginVersion) + ".");
+		printInfo("> " + colorize(HIGHLITE_LEVEL, "OpenAPI-Plugin") + " version " + colorize(HIGHLITE_LEVEL, currentPluginVersion) + ".");
 	}
 
 }

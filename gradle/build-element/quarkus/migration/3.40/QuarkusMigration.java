@@ -90,6 +90,9 @@ public final class QuarkusMigration {
     private static final Pattern JDBC_DRIVER = Pattern.compile("io\\.quarkus:quarkus-jdbc-(postgresql|oracle|mysql|mariadb|mssql|db2)");
     private static final Pattern MAX_SIZE = Pattern.compile("^\\s*(?:%prod\\.)?quarkus\\.datasource\\.(?:\"[^\"]+\"\\.)?jdbc\\.max-size\\s*[=:]", Pattern.MULTILINE);
     private static final Pattern OBJECT_MAPPER_CUSTOMIZER = Pattern.compile("\\bObjectMapperCustomizer\\b");
+    private static final Path MAIN_PROPERTIES = Paths.get("src/main/resources/application.properties");
+    private static final Pattern TEST_LOG_FILE = Pattern.compile("^\\s*%test\\.quarkus\\.log\\.file\\.");
+    private static final String TEST_LOG_ROTATE_ON_BOOT = "%test.quarkus.log.file.rotation.rotate-on-boot";
     private static final Pattern JSON_COLUMN = Pattern.compile("SqlTypes\\.JSON\\b|SqlTypes\\.JSON_ARRAY\\b");
     private static final Pattern DEFAULT_METHOD = Pattern.compile("^\\s*(?:public\\s+)?default\\s+[\\w<>\\[\\],.? ]+\\s+\\w+\\s*\\(");
     private static final Pattern INTERCEPTOR_BINDING = Pattern.compile("^\\s*@(?:[\\w.]+\\.)?(Transactional|ActivateRequestContext|RolesAllowed|PermitAll|DenyAll|Authenticated|PermissionsAllowed"
@@ -410,6 +413,9 @@ public final class QuarkusMigration {
         List<SourceFile> files = collectFiles(service);
         for (SourceFile file : files) {
             migrateFile(result, file);
+            if (MAIN_PROPERTIES.equals(service.relativize(file.getPath()))) {
+                addTestLogRotateOnBoot(result, file);
+            }
         }
 
         checkProject(result, files);
@@ -464,6 +470,39 @@ public final class QuarkusMigration {
             checkDefaultMethods(result, relative, file.getLines());
             collectMeters(result, relative, file.getLines());
         }
+    }
+
+
+    /**
+     * Adds {@code %test.quarkus.log.file.rotation.rotate-on-boot = false} after the last test log file setting: a
+     * service which writes a log file in its tests keeps one file instead of rotating it on every Quarkus start. Only
+     * if the service writes a log file in its tests and the setting is not there yet (also not commented out).
+     *
+     * @param result the service result
+     * @param file the src/main/resources/application.properties of the service
+     */
+    private void addTestLogRotateOnBoot(ServiceResult result, SourceFile file) {
+        List<String> lines = file.getLines();
+        int last = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).contains(TEST_LOG_ROTATE_ON_BOOT)) {
+                return;
+            }
+            if (TEST_LOG_FILE.matcher(lines.get(i)).find()) {
+                last = i;
+            }
+        }
+        if (last < 0) {
+            return;
+        }
+
+        // same style as the line before: separator and line ending
+        String previous = lines.get(last);
+        String separator = previous.matches("^[^=]*\\s=\\s.*") ? " = " : "=";
+        String setting = TEST_LOG_ROTATE_ON_BOOT + separator + "false";
+        lines.add(last + 1, previous.endsWith("\r") ? setting + "\r" : setting);
+        result.addChange(new Change(MAIN_PROPERTIES, last + 2, "", setting,
+                "Test log file: keep one file, no rotation on every Quarkus start"));
     }
 
 

@@ -16,6 +16,4 @@ apply from: "@@COMMON_GRADLE_BUILD_URL@@"
  @@STAR_LINE@@/
 dependencies {
     // see https://docs.gradle.org/current/userguide/java_library_plugin.html
-
-    // e.g.: implementation "net.sf.jptools:jptools:${commonGradleJptoolsVersion}"
 }

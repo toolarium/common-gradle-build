@@ -59,6 +59,12 @@ if (!project.hasProperty("createApplicationConfigFile")) {
 project.ext.set("kubernetesProjectConfiguration", true)
 project.ext.set("vulnerabilityScannerRunsAtEnd", false)
 
+// kubernetes jar: the SBOMs of the services only under sbom/, the documents only under docs/ (not in META-INF)
+if (!project.hasProperty("cyclonedxIncludeServiceSbomsInApplicationInformation")) {
+	project.ext.set("cyclonedxIncludeServiceSbomsInApplicationInformation", false)
+}
+project.ext.set("kubernetesJarDocInMetaInf", false)
+
 if (!project.hasProperty('kubernetesUrlPath')) {
 	ext.kubernetesUrlPath=""
 }
@@ -1493,10 +1499,13 @@ if ("true".equalsIgnoreCase("" + project.getProperty('vulnerabilityScannerReport
 	}
 }
 
-// collect CycloneDX SBOMs from referenced services into a combined SBOM and optionally into application-information
+// collect the CycloneDX SBOMs of the referenced services into the kubernetes jar (sbom/), optionally also into application-information
 if (project.hasProperty('cyclonedxCollectServiceSboms') && project.getProperty('cyclonedxCollectServiceSboms')) {
-	def sbomCollectDir = new File("${gradleBuildDirectory}/sbom")
+	// absolute: a relative path would be resolved against the working directory of the gradle daemon
+	def sbomCollectDir = project.file("${gradleBuildDirectory}/sbom")
+	def tmpSbomDir = project.file("${gradleBuildDirectory}/tmp/service-sbom")
 	def includeInAppInfo = project.hasProperty('cyclonedxIncludeServiceSbomsInApplicationInformation') && project.getProperty('cyclonedxIncludeServiceSbomsInApplicationInformation')
+	def collectSbomK8sConfig = project.configurations.kubernetes
 
 	kubernetesJar.doFirst {
 		sbomCollectDir.mkdirs()
@@ -1505,27 +1514,50 @@ if (project.hasProperty('cyclonedxCollectServiceSboms') && project.getProperty('
 		if (dockerRefFile != null && dockerRefFile.exists()) {
 			def allImages = dockerRefFile.readLines().findAll { it.trim() && !it.trim().startsWith("#") }.collect { it.trim().replaceAll('^["\']|["\']$', '') }
 
+			// the SBOMs of the referenced services: first from their kubernetes jars (sbom/, see cyclonedxIncludeInKubernetesJar),
+			// extracted temporarily to build/tmp/service-sbom; otherwise from the local releases (cb release of the service)
+			if (tmpSbomDir.exists()) {
+				tmpSbomDir.deleteDir()
+			}
+			def jarSbomDirs = [:]
+			def jarServiceNames = new HashSet()
+			collectSbomK8sConfig.files.each { jarFile ->
+				def nameWithVersion = parseNameWithVersion(jarFile.name.replace(".jar", "").replace("-kubernetes", ""))
+				def serviceName = nameWithVersion[0]
+				jarServiceNames.add(serviceName)
+				def serviceDir = new File(tmpSbomDir, serviceName)
+				def zip = new java.util.zip.ZipFile(jarFile)
+				try {
+					zip.entries().each { entry ->
+						if (!entry.isDirectory() && entry.name.startsWith("sbom/")) {
+							def target = new File(serviceDir, new File(entry.name).name)
+							target.parentFile.mkdirs()
+							zip.getInputStream(entry).withStream { input ->
+								target.bytes = input.bytes
+							}
+						}
+					}
+				} finally {
+					zip.close()
+				}
+				if (serviceDir.isDirectory()) {
+					jarSbomDirs[serviceName] = serviceDir
+				}
+			}
+
 			def userHome = System.properties['user.home'].replace('\\', '/')
 			def releaseBase = "${userHome}/.gradle/common-gradle-build-releases"
 			if (project.hasProperty("releaseBaseDirectory")) {
 				releaseBase = project.getProperty("releaseBaseDirectory").toString()
 			}
 			def releaseDir = new File(releaseBase)
-			if (!releaseDir.exists()) {
-				return
-			}
 
+			// collected SBOMs of the services (rebuilt on every build)
 			def serviceSbomDir = new File(sbomCollectDir, "services")
-			if (includeInAppInfo) {
-				serviceSbomDir.mkdirs()
+			if (serviceSbomDir.exists()) {
+				serviceSbomDir.deleteDir()
 			}
-
-			// combined SBOM: collect per-service components preserving service ownership
-			def schemaVersion = project.getProperty('cyclonedxSchemaVersion')
-			def serviceComponents = [] // list of [service, version, components, dependencies]
-			def allComponentsFlat = []
-			def seenKeys = new HashSet()
-			def serviceCount = 0
+			serviceSbomDir.mkdirs()
 
 			allImages.each { imgRef ->
 				def ref = imgRef.toString().trim().replaceAll(/@.*$/, '')
@@ -1543,157 +1575,47 @@ if (project.hasProperty('cyclonedxCollectServiceSboms') && project.getProperty('
 					versionFolder = "snapshot"
 				}
 
-				def dirList = releaseDir.listFiles()
-				def componentIdDirs = []
-				if (dirList != null) {
-					componentIdDirs = dirList.findAll { it.isDirectory() }
-				}
-				for (def compDir : componentIdDirs) {
-					if (versionFolder == null) {
-						continue
-					}
-					def sbomDir = new File(compDir, "${projName}/${versionFolder}/sbom")
-					if (sbomDir.exists() && sbomDir.isDirectory()) {
-						// copy service-specific SBOM to services subfolder
-						if (includeInAppInfo) {
-							def targetDir = new File(serviceSbomDir, projName)
-							targetDir.mkdirs()
-							sbomDir.listFiles().each { sbomFile ->
-								java.nio.file.Files.copy(sbomFile.toPath(), new File(targetDir, sbomFile.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-							}
-							logInfo("  -> Collected SBOM for " + colorize(HIGHLITE_LEVEL, projName))
-						}
-
-						// parse components and dependencies from service SBOM
-						sbomDir.listFiles().findAll { it.name.endsWith(".cdx.json") || it.name.endsWith("bom.json") }.each { sbomFile ->
-							try {
-								def json = new groovy.json.JsonSlurper().parseText(sbomFile.text)
-								def comps = json.components
-								def deps = json.dependencies
-								def serviceComps = []
-								if (comps != null) {
-									comps.each { comp ->
-										def key = "${comp.group}:${comp.name}:${comp.version}"
-										if (!seenKeys.contains(key)) {
-											seenKeys.add(key)
-											allComponentsFlat.add(comp)
-										}
-										serviceComps.add("${comp.group}:${comp.name}:${comp.version}")
-									}
-								}
-								serviceComponents.add([
-									service: projName,
-									version: projVersion,
-									componentRefs: serviceComps,
-									dependencies: deps
-								])
-								serviceCount++
-							} catch (Exception e) {
-								logInfo("  Could not parse SBOM ${sbomFile.name}: " + e.getMessage())
+				def sbomDir = jarSbomDirs[projName]
+				if (sbomDir == null && versionFolder != null && releaseDir.isDirectory()) {
+					def dirList = releaseDir.listFiles()
+					if (dirList != null) {
+						for (def compDir : dirList.findAll { it.isDirectory() }) {
+							def releaseSbomDir = new File(compDir, "${projName}/${versionFolder}/sbom")
+							if (releaseSbomDir.isDirectory()) {
+								sbomDir = releaseSbomDir
+								break
 							}
 						}
-						break
 					}
 				}
-			}
 
-			// write combined SBOM with service-to-dependency mapping
-			if (!allComponentsFlat.isEmpty()) {
-				def NL = "\n"
-				def sb = new StringBuilder()
-				sb.append('{' + NL)
-				sb.append('  "bomFormat": "CycloneDX",' + NL)
-				sb.append('  "specVersion": "' + escapeJsonString(schemaVersion) + '",' + NL)
-				sb.append('  "serialNumber": "urn:uuid:' + UUID.randomUUID().toString() + '",' + NL)
-				sb.append('  "version": 1,' + NL)
-				sb.append('  "metadata": {' + NL)
-				sb.append('    "timestamp": "' + new Date().format("yyyy-MM-dd'T'HH:mm:ssXXX") + '",' + NL)
-				sb.append('    "component": {' + NL)
-				sb.append('      "type": "application",' + NL)
-				sb.append('      "bom-ref": "' + escapeJsonString("${project.group}:${rootProject.name}:${project.version}") + '",' + NL)
-				sb.append('      "group": "' + escapeJsonString("${project.group}") + '",' + NL)
-				sb.append('      "name": "' + escapeJsonString("${rootProject.name}") + '",' + NL)
-				sb.append('      "version": "' + escapeJsonString("${project.version}") + '"' + NL)
-				sb.append('    }' + NL)
-				sb.append('  },' + NL)
-
-				// components: services as application components + all library components
-				sb.append('  "components": [' + NL)
-				def totalComponents = serviceComponents.size() + allComponentsFlat.size()
-				def compIdx = 0
-
-				// emit each service as an application component
-				serviceComponents.each { svc ->
-					def svcVersion = (svc.version != null) ? svc.version : "unknown"
-					def comma = ""
-					compIdx++
-					if (compIdx < totalComponents) {
-						comma = ","
+				if (sbomDir == null) {
+					if (jarServiceNames.contains(projName)) {
+						printWarn("No SBOM found for the referenced service " + colorize(HIGHLITE_LEVEL, projName) + colorize(WARN_LEVEL, " (neither in its kubernetes jar nor in a local release)."))
 					}
-					sb.append('    {"type": "application", "bom-ref": "' + escapeJsonString(svc.service) + ':' + escapeJsonString(svcVersion) + '", ')
-					sb.append('"name": "' + escapeJsonString(svc.service) + '", "version": "' + escapeJsonString(svcVersion) + '"}' + comma + NL)
+					return
 				}
 
-				// emit all library components (deduplicated)
-				allComponentsFlat.eachWithIndex { comp, idx ->
-					def comma = ""
-					compIdx++
-					if (compIdx < totalComponents) {
-						comma = ","
-					}
-					sb.append('    ' + groovy.json.JsonOutput.toJson(comp) + comma + NL)
+				// copy the SBOM of the service
+				sbomDir.listFiles().each { sbomFile ->
+					java.nio.file.Files.copy(sbomFile.toPath(), new File(serviceSbomDir, sbomFile.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
 				}
-				sb.append('  ],' + NL)
-
-				// dependencies: product depends on services, each service depends on its components
-				sb.append('  "dependencies": [' + NL)
-
-				// product root -> all services
-				sb.append('    {"ref": "' + escapeJsonString("${project.group}:${rootProject.name}:${project.version}") + '", "dependsOn": [')
-				serviceComponents.eachWithIndex { svc, idx ->
-					def svcVersion = (svc.version != null) ? svc.version : "unknown"
-					if (idx > 0) {
-						sb.append(', ')
-					}
-					sb.append('"' + escapeJsonString(svc.service) + ':' + escapeJsonString(svcVersion) + '"')
-				}
-				sb.append(']}')
-
-				// each service -> its components
-				serviceComponents.each { svc ->
-					def svcVersion = (svc.version != null) ? svc.version : "unknown"
-					sb.append(',' + NL + '    {"ref": "' + escapeJsonString(svc.service) + ':' + escapeJsonString(svcVersion) + '", "dependsOn": [')
-					svc.componentRefs.eachWithIndex { ref, idx ->
-						if (idx > 0) {
-							sb.append(', ')
-						}
-						sb.append('"' + escapeJsonString(ref) + '"')
-					}
-					sb.append(']}')
-				}
-
-				sb.append(NL + '  ]' + NL)
-				sb.append('}' + NL)
-
-				def combinedFile = new File(sbomCollectDir, "${rootProject.name}.cdx.json")
-				combinedFile.text = sb.toString()
-				logInfo("> Combined SBOM generated: " + colorize(HIGHLITE_LEVEL, prepareFilename(combinedFile.path)) + " (${allComponentsFlat.size()} components from ${serviceCount} services).")
+				logInfo("  -> Collected SBOM for " + colorize(HIGHLITE_LEVEL, projName))
 			}
 		}
 	}
 
+	// the kubernetes jar contains the collected SBOMs of the referenced services (no combined SBOM)
 	kubernetesJar {
 		into "sbom", {
-			from sbomCollectDir, {
-				include '*.cdx.json'
-			}
+			from new File(sbomCollectDir, "services")
 		}
 	}
 
 	if (includeInAppInfo) {
 		kubernetesJar {
 			into "${kubernetesApplicationConfigurationInformationPathname}/sbom", {
-				from new File("${gradleBuildDirectory}/sbom/services")
+				from new File(sbomCollectDir, "services")
 			}
 		}
 	}

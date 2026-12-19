@@ -130,14 +130,15 @@ Scaffolding templates (~90 files) for new projects: build files, Dockerfiles, Ku
 - Use `grep -qF --` for pattern matching to handle patterns starting with `-`.
 - Use `printf '%s\n'` (not `echo`) when creating test files with backslashes to avoid shell-dependent escape interpretation.
 - Run with: `bash test/template/quarkus/toolarium-java-runner-test.sh`, `bash test/template/quarkus/cb-meminfo-test.sh`, and `bash test/template/nodejs/apply-subpath-test.sh`.
-- Quarkus migration tool tests live in `test/quarkus-migration/` (`quarkus-migration-launcher-test.sh`, `3.40/` and `4.0/quarkus-migration-test.sh`). They need Java 17+ (`JAVA_HOME`), find the tool via `../../bin`, and compare `fixture/` against `expected/` byte by byte. Those directories are `-text` in `.gitattributes`, so never let git or an editor convert their line endings.
+- Quarkus migration tool tests live in `test/quarkus-migration/` (`quarkus-migration-launcher-test.sh`, `3.40/` and `4.0/quarkus-migration-test.sh`). They need Java 17+ (`JAVA_HOME`), find the tool in `gradle/build-element/quarkus/migration`, and compare `fixture/` against `expected/` byte by byte. Those directories are `-text` in `.gitattributes`, so never let git or an editor convert their line endings.
 
-## Quarkus Migration Tool (`bin/`)
+## Quarkus Migration Tool (`gradle/build-element/quarkus/migration/`)
 
-- The build starts `bin/quarkus-migration/QuarkusMigrationLauncher.java` (`migrateQuarkusVersion` in `gradle/quarkus.gradle`, no wrapper scripts), which chains the per-line migrations `bin/quarkus-migration/<line>/QuarkusMigration.java` (single-file Java source launcher, no dependencies, no build). See `docs/quarkus-migration.md`.
+- The build starts `gradle/build-element/quarkus/migration/QuarkusMigrationLauncher.java` (`migrateQuarkusVersion` in `gradle/quarkus.gradle`, no wrapper scripts), which chains the per-line migrations `gradle/build-element/quarkus/migration/<line>/QuarkusMigration.java` (single-file Java source launcher, no dependencies, no build). See `docs/quarkus-migration.md`.
+- Started by the build (`validateQuarkusVersion`) or by hand with `cb migrate-quarkus-lts` to `quarkusLtsVersion` (`runRequestedQuarkusMigration`, `-Preport` = dry run; same line only raises the version). No uncommitted-changes check in the build (`--allow-dirty`). After every migration run the build stops (`stopQuarkusMigrationBuild` disables all tasks but `projectValidation`). `quarkus-migration.md` is an allowed root file.
 - Script headers (`.sh` with `#`, `.bat` with `::`): separator, file name, GPL copyright block, separator, script-specific description/usage, separator, two blank lines. Java sources use the `.gradle` file header.
 - Report output must be platform-independent: file paths go through `reportPath()` (always `/`), and stdout is UTF-8 (`-Dstdout.encoding=UTF-8` in the build's call, in the launcher's child processes and in the tests).
-- Keep `DEFAULT_LINE` (launcher) and `DEFAULT_TARGET_VERSION` (each migration) in step with `quarkusPluginVersion` (version of new projects) in `defaults.gradle`; `defaultQuarkusPluginVersion` is the minimum that triggers updates and migrations.
+- Keep `DEFAULT_LINE` (launcher) and `DEFAULT_TARGET_VERSION` (each migration) in step with `quarkusLtsVersion` (target of `migrate-quarkus-lts`, default of `quarkusPluginVersion` for new projects) in `defaults.gradle`; `defaultQuarkusPluginVersion` is the minimum that triggers updates and migrations.
 
 ## Testing Project Type (Playwright)
 

@@ -8,11 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [v1.7.0] - 2026-12-18
 ### Changed
 - New Quarkus projects start on Quarkus `3.40.2.1` (`quarkusPluginVersion`); existing services stay on their version, the minimum for updates remains `3.20.6.2` (`defaultQuarkusPluginVersion`).
+- Quarkus: `%test.quarkus.log.file.rotation.rotate-on-boot = false` in the `application.properties` template; the 3.40 migration adds it to services with a log file in their tests.
 - Default sonarqube plugin version updated to `7.4.0.8496`.
 - Default asciidoctor plugin version auto-selects `4.0.2` on Gradle 9+ (remains `3.3.2` on Gradle 7/8).
 - Default owasp dependency-check plugin version auto-selects `13.0.0` on Gradle 9+ (remains `12.2.2` on Gradle 7/8).
 - Early warning emitted during `init` when the configured wrapper targets Gradle 9+ but the running JVM is below version 17.
 - New `getCommonGradleProperty(name, default)` helper in `property.gradle` — reads a project property at configuration time and returns a plain serializable value; replaces verbose `project.hasProperty(x) ? project.getProperty(x) : default` patterns framework-wide.
+- Quarkus migration moved to `gradle/build-element/quarkus/migration/`, so it comes with every copy of the `gradle` folder. The build migrates also with uncommitted changes and always stops after a migration for the review.
+- Checkstyle runs before the tests, so its findings appear before the test results.
+- Default Keycloak image updated to `26.8.3`.
+- Templates: removed the commented jptools dependency example.
+- Kubernetes product: the kubernetes jar contains the SBOMs of the referenced services only under `sbom/` (no combined SBOM, no longer in `application-information/sbom/`) and its documents only under `docs/` (no longer in `META-INF/`).
+- Vulnerability scanner: the CycloneDX report is named `vulnerability-report.cdx.json` (was `vulnerability-sbom.cdx.json`); it contains the scan findings, not a full SBOM.
+- Vulnerability scanner: the CycloneDX report is off by default (`vulnerabilityScannerReportSbom = false`).
 
 ### Added
 - Agentic engineering support with [toolarium-agentic-engineering](https://github.com/toolarium/toolarium-agentic-engineering) (`docs/agentic-engineering.md`): project-type context for Claude Code and the `.toolarium-agentic-engineering` project file.
@@ -24,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vulnerability scanner: findings from OS packages (base image) are tagged with `[os]` in console output, Markdown reports, and AsciiDoc reports (Notes column).
 
 - Quarkus migration (`bin/quarkus-migration/`, `docs/quarkus-migration.md`): migrates Quarkus services to a newer line (3.20 → 3.40 → 4.0), started by the build — when `defaultQuarkusPluginVersion` is on a newer line with a migration, `validateQuarkusVersion` applies it, writes `quarkus-migration.md` and stops for the review; not with uncommitted changes or in a release build. No wrapper scripts.
+- Quarkus: `cb migrate-quarkus-lts` migrates a service by hand to the LTS version `quarkusLtsVersion` (`3.40.2.1`, also the version of new projects); `-Preport` is a dry run that only writes `quarkus-migration.md`.
+- Quarkus: `quarkus-migration.md` is an allowed file in the project root.
 
 ### Fixed
 - Security: updated Jackson dependency pins.
@@ -31,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Gradle 9 compatibility: removed APIs replaced across the framework.
 - Gradle 9 compatibility: `${sourceCompatibility}` and `${targetCompatibility}` bare GString interpolations.
 - Gradle 10 compatibility improvements.
+- Java application: the build failed in `shadowJar` on Gradle 8 (missing main class); `mainClassName` in `build.gradle` works again.
+- OpenAPI: a new project no longer reports a wrong plugin update (`7.2.0` to `7.25.0`) and asks for a restart.
+- Kubernetes product: the SBOMs of the referenced services were missing unless the services had been released locally; they are now taken from the services' kubernetes jars. A missing SBOM is reported as a warning.
+- Kubernetes product: the image overview ignored the cached `cb-container` scan results (including the merged release SBOMs), because their CSV output was read with the wrong separator.
 
 ## [v1.6.23] - 2026-10-19
 ### Fixed

@@ -456,7 +456,7 @@
   </div>
   <div class="feature-card">
     <h4><a href="quarkus-migration.html">Quarkus Migration</a></h4>
-    <p>Migrates Quarkus services to a newer Quarkus line (3.20 &rarr; 3.40 &rarr; 4.0), started by the build: rewrites versions, renamed artifacts, properties and classes, and writes a markdown report of what needs a decision or a review.</p>
+    <p>Migrates Quarkus services to a newer Quarkus line (3.20 &rarr; 3.40 &rarr; 4.0), started by the build or by hand with <code>cb migrate-quarkus-lts</code>: rewrites versions, renamed artifacts, properties and classes, and writes a markdown report of what needs a decision or a review.</p>
   </div>
   <div class="feature-card">
     <h4><a href="agentic-engineering.html">Agentic Engineering</a></h4>
@@ -1189,7 +1189,7 @@ service.resources = /myui</code></pre>
 <table class="settings"><colgroup><col><col><col></colgroup>
   <thead><tr><th>Property</th><th>Default</th><th>Description</th></tr></thead>
   <tbody>
-    <tr><td><code>openapiPluginVersion</code></td><td><code>7.2.0</code></td><td>OpenAPI Generator plugin version</td></tr>
+    <tr><td><code>openapiPluginVersion</code></td><td><code>${defaultOpenapiPluginVersion}</code> (<code>7.25.0</code>)</td><td>OpenAPI Generator plugin version</td></tr>
     <tr><td><code>openapiGeneratorName</code></td><td><code>jaxrs-spec</code></td><td>Generator type</td></tr>
     <tr><td><code>openapiLibrary</code></td><td><code>quarkus</code></td><td>Target library</td></tr>
     <tr><td><code>openapiUseJakartaEe</code></td><td><code>true</code></td><td>Use Jakarta EE instead of javax</td></tr>
@@ -1208,7 +1208,8 @@ service.resources = /myui</code></pre>
 <table class="settings"><colgroup><col><col><col></colgroup>
   <thead><tr><th>Property</th><th>Default</th><th>Description</th></tr></thead>
   <tbody>
-    <tr><td><code>defaultQuarkusPluginVersion</code></td><td><code>3.20.5</code></td><td>Quarkus plugin version (controls auto-update)</td></tr>
+    <tr><td><code>defaultQuarkusPluginVersion</code></td><td><code>3.20.6.2</code></td><td>Minimum Quarkus version: older services are updated, or migrated if it is on a newer line</td></tr>
+    <tr><td><code>quarkusLtsVersion</code></td><td><code>3.40.2.1</code></td><td>Quarkus LTS version: target of <code>cb migrate-quarkus-lts</code> and version of new projects</td></tr>
     <tr><td><code>quarkusReleaseUpdateVersion</code></td><td><code>true</code></td><td>Auto-update Quarkus version on release</td></tr>
     <tr><td><code>quarkusAppJar</code></td><td><code>quarkus-run.jar</code></td><td>Application JAR name</td></tr>
     <tr><td><code>updateApplicationProperties</code></td><td><code>true</code></td><td>Strip test/dev profiles from app properties</td></tr>

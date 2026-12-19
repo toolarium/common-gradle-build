@@ -350,7 +350,9 @@ task kubernetesJar(type: Jar, dependsOn: ['kubernetesConfiguration', 'prepareToo
 			from "${changelogFile}"
 		}
 		
-		if (project.getProperty('kubernetesDocSupport')) {
+		// not in a kubernetes-product (kubernetesJarDocInMetaInf = false): its documents are under docs/
+		def docInMetaInf = !project.hasProperty('kubernetesJarDocInMetaInf') || project.getProperty('kubernetesJarDocInMetaInf')
+		if (project.getProperty('kubernetesDocSupport') && docInMetaInf) {
 			from "$asciiDoctorPdfPath"
 		}
 	}

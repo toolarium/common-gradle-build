@@ -20,7 +20,7 @@ quarkus.log.console.format =%d{yyyy-MM-dd HH:mm:ss,SSS} - %.1p - [%H|%i|%t{id}] 
 #%prod.quarkus.oidc.auth-server-url = ${@@KUBERNETES_APPLICATION_OIDC_AUTH_SERVER_URL_NAME@@}
 
 # production configuration: never allow database generation on production!
-%prod.quarkus.hibernate-orm.database.generation = none
+%prod.quarkus.hibernate-orm.schema-management.strategy = none
 %prod.quarkus.hibernate-orm.sql-load-script = no-file
 %prod.quarkus.datasource.db-kind = ${@@KUBERNETES_DATABASE_KIND@@:@@KUBERNETES_DATABASE_DEFAULT_KIND@@}
 %prod.quarkus.datasource.username = ${@@KUBERNETES_DATABASE_USERNAME_ENV_NAME@@}
@@ -50,10 +50,11 @@ quarkus.log.console.format =%d{yyyy-MM-dd HH:mm:ss,SSS} - %.1p - [%H|%i|%t{id}] 
 
 # test configuration: drop and create the database in memory database, log debug -> cb test
 %test.quarkus.log.category."@@PACKAGE@@".level = DEBUG
-%test.quarkus.log.file.enable = true
+%test.quarkus.log.file.enabled = true
 %test.quarkus.log.file.format =%d{yyyy-MM-dd HH:mm:ss,SSS} - %.1p - [%H|%i|%t{id}] - %-80c{79} - %-15.15X{logInformation} | %m%n
 %test.quarkus.log.file.path = build/@@PROJECT_NAME@@.log
-%test.quarkus.hibernate-orm.database.generation = drop-and-create
+%test.quarkus.log.file.rotation.rotate-on-boot = false
+%test.quarkus.hibernate-orm.schema-management.strategy = drop-and-create
 %test.quarkus.liquibase.migrate-at-start = false
 %test.quarkus.hibernate-orm.sql-load-script = import-dev.sql
 %test.quarkus.datasource.db-kind = h2
@@ -67,10 +68,10 @@ quarkus.log.console.format =%d{yyyy-MM-dd HH:mm:ss,SSS} - %.1p - [%H|%i|%t{id}] 
 %dev.quarkus.log.category."@@PACKAGE@@".level = DEBUG
 %dev.quarkus.log.console.color = true
 %dev.quarkus.log.console.format =%d{yyyy-MM-dd HH:mm:ss,SSS} - %.1p - [%H|%i|%t{id}] - %-50c{49} | %m%n
-%dev.quarkus.log.file.enable = true
+%dev.quarkus.log.file.enabled = true
 %dev.quarkus.log.file.format =%d{yyyy-MM-dd HH:mm:ss,SSS} - %.1p - [%H|%i|%t{id}] - %-80c{79} - %-15.15X{logInformation} | %m%n
 %dev.quarkus.log.file.path=../../../@@PROJECT_NAME@@.log
-#%dev.quarkus.hibernate-orm.database.generation = update # or none
+#%dev.quarkus.hibernate-orm.schema-management.strategy = update # or none
 #%dev.quarkus.liquibase.migrate-at-start = true
 #%dev.quarkus.hibernate-orm.sql-load-script = no-file
 

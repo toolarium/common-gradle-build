@@ -23,7 +23,7 @@
 #
 #########################################################################
 #
-# Tests bin/quarkus-migration/3.40/QuarkusMigration.java against the fixture
+# Tests gradle/build-element/quarkus/migration/3.40/QuarkusMigration.java against the fixture
 # services in test/quarkus-migration/3.40/fixture:
 #
 #   - dry run: reports the changes, writes nothing
@@ -46,7 +46,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-TOOL="$ROOT_DIR/bin/quarkus-migration/3.40/QuarkusMigration.java"
+TOOL="$ROOT_DIR/gradle/build-element/quarkus/migration/3.40/QuarkusMigration.java"
 FIXTURE="$SCRIPT_DIR/fixture"
 EXPECTED="$SCRIPT_DIR/expected"
 
@@ -86,7 +86,7 @@ copy_fixture
 if migrate "$WORK_DIR/services"; then pass "dry run exits with 0"; else fail "dry run exits with 0"; fi
 if diff -r -x .gradle "$FIXTURE" "$WORK_DIR/services" > /dev/null; then pass "dry run writes nothing"; else fail "dry run writes nothing"; fi
 assert_contains "$WORK_DIR/report.md" "Mode: **dry run**" "dry run is reported"
-assert_contains "$WORK_DIR/report.md" "| service-a | 3.20.6.2 | 25 |" "dry run reports the changes"
+assert_contains "$WORK_DIR/report.md" "| service-a | 3.20.6.2 | 27 |" "dry run reports the changes"
 
 # apply
 copy_fixture
@@ -140,7 +140,7 @@ if command -v git > /dev/null; then
     assert_contains "$WORK_DIR/report.md" "skipped: uncommitted changes" "dirty service is skipped"
     if grep -qF "3.20.6.2" "$WORK_DIR/services/service-a/gradle.properties"; then pass "dirty service is not written"; else fail "dirty service is not written"; fi
     migrate --apply --allow-dirty "$WORK_DIR/services/service-a"
-    assert_contains "$WORK_DIR/report.md" "| service-a | 3.20.6.2 | 25 |" "--allow-dirty migrates the dirty service"
+    assert_contains "$WORK_DIR/report.md" "| service-a | 3.20.6.2 | 27 |" "--allow-dirty migrates the dirty service"
 fi
 
 # usage

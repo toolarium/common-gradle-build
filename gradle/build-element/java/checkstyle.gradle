@@ -113,6 +113,9 @@ if (project.hasProperty('initCheckstyle') && project.getProperty('initCheckstyle
 		checkstyleTest {
 			source = project.getProperty('srcTestDirectory')
 		}
+
+		// the checkstyle findings come before the (long running) tests; only the order, cb test alone runs no checkstyle
+		test.mustRunAfter(checkstyleMain, checkstyleTest)
 	} else if (!project.getProperty('IS_NEW')) {
 		printWarn("Could not load checkstyle configuration (${runtimeCheckstyleConfigurationPath})!")
 	}

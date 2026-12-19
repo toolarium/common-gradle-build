@@ -23,7 +23,7 @@
 #
 #########################################################################
 #
-# Tests bin/quarkus-migration/QuarkusMigrationLauncher.java against stub
+# Tests gradle/build-element/quarkus/migration/QuarkusMigrationLauncher.java against stub
 # migrations (3.40, 4.0, 4.1, 4.10), and the launcher with the real
 # migrations end to end, called as the build does (validateQuarkusVersion):
 #
@@ -49,8 +49,8 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-LAUNCHER="$ROOT_DIR/bin/quarkus-migration/QuarkusMigrationLauncher.java"
-MIGRATION_HOME="$ROOT_DIR/bin/quarkus-migration"
+LAUNCHER="$ROOT_DIR/gradle/build-element/quarkus/migration/QuarkusMigrationLauncher.java"
+MIGRATION_HOME="$ROOT_DIR/gradle/build-element/quarkus/migration"
 
 JAVA="java"
 [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ] && JAVA="$JAVA_HOME/bin/java"

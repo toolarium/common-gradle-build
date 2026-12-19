@@ -573,10 +573,11 @@ setCommonGradleDefaultPropertyIfNull("servicePropertiesName", "toolarium-service
  ***************************************************************************************/
 // the quarkusPluginVersion is used for setup new projects where defaultQuarkusPluginVersion
 // controls the used version and force for update.x: existing projects below it are updated, or
-// migrated if it is on a newer line (bin/quarkus-migration); new projects start on quarkusPluginVersion
+// migrated if it is on a newer line (gradle/build-element/quarkus/migration); new projects start on quarkusPluginVersion.
+// quarkusLtsVersion is the target of cb migrate-quarkus-lts (the newest version of the current LTS line)
+setCommonGradleDefaultPropertyIfNull("quarkusLtsVersion", '3.40.2.1')
 setCommonGradleDefaultPropertyIfNull("defaultQuarkusPluginVersion", '3.20.6.2')
-//setCommonGradleDefaultPropertyIfNull("quarkusPluginVersion", "${defaultQuarkusPluginVersion}")
-setCommonGradleDefaultPropertyIfNull("quarkusPluginVersion", '3.40.2.1')
+setCommonGradleDefaultPropertyIfNull("quarkusPluginVersion", "${quarkusLtsVersion}")
 setCommonGradleDefaultPropertyIfNull("quarkusReleaseUpdateVersion", true)
 setCommonGradleDefaultPropertyIfNull("quarkusPlatformArtifactId", 'quarkus-universe-bom')
 setCommonGradleDefaultPropertyIfNull("quarkusPlatformGroupId", 'io.quarkus')
@@ -804,7 +805,7 @@ setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerFailWithoutFix", false
 setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerConfigurations", "runtimeClasspath")
 setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerReportMarkdown", true)
 setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerReportAdoc", true)
-setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerReportSbom", true)
+setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerReportSbom", false)
 setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerReportSbomSpecVersion", "1.6")
 setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerReportSbomIncludeRuntimeDependencies", true)
 setCommonGradleDefaultPropertyIfNull("vulnerabilityScannerReportSarif", false)
@@ -1031,7 +1032,7 @@ setCommonGradleDefaultPropertyIfNull("kubernetesSupportIdm", true)
 setCommonGradleDefaultPropertyIfNull("kubernetesIdmTemplateFilename", "kubernetes-idm.template")
 setCommonGradleDefaultPropertyIfNull("kubernetesIdmConfigTemplateFilename", "kubernetes-idm-config.template")
 setCommonGradleDefaultPropertyIfNull("kubernetesIdmSecretTemplateFilename", "kubernetes-idm-secret.template")
-setCommonGradleDefaultPropertyIfNull("kubernetesIdmImageVersion", "26.7.0")
+setCommonGradleDefaultPropertyIfNull("kubernetesIdmImageVersion", "26.8.3")
 setCommonGradleDefaultPropertyIfNull("kubernetesIdmUrlPath", "/auth")
 setCommonGradleDefaultPropertyIfNull("kubernetesIdmUrlProtocol", "${kubernetesApplicationPrototcol}")
 setCommonGradleDefaultPropertyIfNull("kubernetesIdmFrontendUrl", "${kubernetesIdmUrlProtocol}${kubernetesApplicationHost}${kubernetesIdmUrlPath}")

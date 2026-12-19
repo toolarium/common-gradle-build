@@ -110,7 +110,7 @@ public final class QuarkusMigrationLauncher {
     public static void main(String[] args) {
         String home = System.getProperty(HOME_PROPERTY);
         if (home == null || home.isBlank()) {
-            System.err.println("The system property " + HOME_PROPERTY + " is not set: java -D" + HOME_PROPERTY + "=<bin/quarkus-migration> QuarkusMigrationLauncher.java ...");
+            System.err.println("The system property " + HOME_PROPERTY + " is not set: java -D" + HOME_PROPERTY + "=<gradle/build-element/quarkus/migration> QuarkusMigrationLauncher.java ...");
             System.exit(EXIT_USAGE);
         }
 
