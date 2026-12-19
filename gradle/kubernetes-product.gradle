@@ -742,7 +742,9 @@ task processKubernetesDependencies() {
 	group = 'Build'
 	description = 'Process the kubernetes file dependencies'
     dependsOn extractKubernetes
-	
+
+	// resolved at configuration time: Task.project must not be used in doFirst / doLast (configuration cache)
+	def pkdProjectVersion = project.version
 	doLast {
 		def properties = null
 		if (new File("${kubernetesProductEnvironmentVariableFilename}").exists()) {
@@ -759,7 +761,7 @@ task processKubernetesDependencies() {
 			new File("$kubernetesConfigurationServicesPath/${kubernetesConfigurationPathname}").eachFileRecurse (groovy.io.FileType.FILES) { file ->
 				logInfo("  -> Process kubernetes dependency " + colorize(HIGHLITE_LEVEL, file.getName()) + "...")
 
-				def tempFilename = getUniqueTempName("${rootProject.name}", "${ekiProjectVersion}-" + file.getName(), null)
+				def tempFilename = getUniqueTempName("${rootProject.name}", "${pkdProjectVersion}-" + file.getName(), null)
 				def tempFile = new File(tempFilename)
 				def changedFile = false
 
@@ -1090,6 +1092,8 @@ task generateVulnerabilityScannerReport {
 		}
 	}
 }
+// resolved at configuration time: Task.project must not be used in doFirst / doLast (configuration cache)
+def asciiDoctorRootDirPrefix = "${project.rootDir}".replace('\\', '/') + "/"
 if (project.tasks.findByName('convertAsciidoctorHtml')) {
 	convertAsciidoctorHtml.mustRunAfter(generateEnumConfigurationDocumentation)
 	convertAsciidoctorHtml.mustRunAfter(generateVulnerabilityScannerReport)
@@ -1098,7 +1102,7 @@ if (project.tasks.findByName('convertAsciidoctorHtml')) {
 			printLine(HIGHLITE_LEVEL, true)
 			printDocumentationLine = true
 		}
-		printInfo("> Generate HTML documentation in " + colorize(HIGHLITE_LEVEL, "${asciiDoctorHtmlPath}".replace('\\', '/').replace("${project.rootDir}".replace('\\', '/') + "/", "")) + "...")
+		printInfo("> Generate HTML documentation in " + colorize(HIGHLITE_LEVEL, "${asciiDoctorHtmlPath}".replace('\\', '/').replace(asciiDoctorRootDirPrefix, "")) + "...")
 	}
 	if (!project.tasks.findByName('convertAsciidoctorPdf')) {
 		convertAsciidoctorHtml.doLast { printLine(HIGHLITE_LEVEL, true) }
@@ -1112,7 +1116,7 @@ if (project.tasks.findByName('convertAsciidoctorPdf')) {
 			printLine(HIGHLITE_LEVEL, true)
 			printDocumentationLine = true
 		}
-		printInfo("> Generate PDF documentation in " + colorize(HIGHLITE_LEVEL, "${asciiDoctorPdfPath}".replace('\\', '/').replace("${project.rootDir}".replace('\\', '/') + "/", "")) + "...")
+		printInfo("> Generate PDF documentation in " + colorize(HIGHLITE_LEVEL, "${asciiDoctorPdfPath}".replace('\\', '/').replace(asciiDoctorRootDirPrefix, "")) + "...")
 	}
 	convertAsciidoctorPdf.doLast { printLine(HIGHLITE_LEVEL, true) }
 }
@@ -1571,11 +1575,14 @@ if (project.hasProperty('cyclonedxCollectServiceSboms') && project.getProperty('
 	def tmpSbomDir = project.file("${gradleBuildDirectory}/tmp/service-sbom")
 	def includeInAppInfo = project.hasProperty('cyclonedxIncludeServiceSbomsInApplicationInformation') && project.getProperty('cyclonedxIncludeServiceSbomsInApplicationInformation')
 	def collectSbomK8sConfig = project.configurations.kubernetes
+	// resolved at configuration time: Task.project must not be used in doFirst / doLast (configuration cache)
+	def collectSbomDockerRefPath = project.hasProperty('kubernetesDockerReferenceFile') ? "${project.getProperty('kubernetesDockerReferenceFile')}" : null
+	def collectSbomReleaseBase = project.hasProperty("releaseBaseDirectory") ? project.getProperty("releaseBaseDirectory").toString() : null
 
 	kubernetesJar.doFirst {
 		sbomCollectDir.mkdirs()
 
-		def dockerRefFile = project.hasProperty('kubernetesDockerReferenceFile') ? new File("${project.getProperty('kubernetesDockerReferenceFile')}") : null
+		def dockerRefFile = collectSbomDockerRefPath != null ? new File(collectSbomDockerRefPath) : null
 		if (dockerRefFile != null && dockerRefFile.exists()) {
 			def allImages = dockerRefFile.readLines().findAll { it.trim() && !it.trim().startsWith("#") }.collect { it.trim().replaceAll('^["\']|["\']$', '') }
 
@@ -1612,8 +1619,8 @@ if (project.hasProperty('cyclonedxCollectServiceSboms') && project.getProperty('
 
 			def userHome = System.properties['user.home'].replace('\\', '/')
 			def releaseBase = "${userHome}/.gradle/common-gradle-build-releases"
-			if (project.hasProperty("releaseBaseDirectory")) {
-				releaseBase = project.getProperty("releaseBaseDirectory").toString()
+			if (collectSbomReleaseBase != null) {
+				releaseBase = collectSbomReleaseBase
 			}
 			def releaseDir = new File(releaseBase)
 

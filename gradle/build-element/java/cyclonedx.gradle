@@ -85,10 +85,16 @@ if (!project.getProperty('IS_NEW') && project.hasProperty("cyclonedxEnabled") &&
 		includeBomSerialNumber = true
 		includeConfigs = ["runtimeClasspath"]
 
-		// Output location
+		// Output location: without xml format the xml output is cleared (value and convention,
+		// set(null) alone falls back to the plugin convention build/reports/cyclonedx-direct/bom.xml).
+		// Otherwise the plugin also writes and validates the xml, which fails on a pom license
+		// with an empty name (url only violates the CycloneDX schema).
 		def outDir = new File(cyclonedxOutputDir)
 		if (cyclonedxFormat == "xml" || cyclonedxFormat == "all") {
 			xmlOutput = outDir.toPath().resolve("${cyclonedxOutName}.xml").toFile()
+		} else {
+			xmlOutput.convention((org.gradle.api.file.RegularFile) null)
+			xmlOutput.set((org.gradle.api.file.RegularFile) null)
 		}
 		if (cyclonedxFormat != "xml") {
 			jsonOutput = outDir.toPath().resolve("${cyclonedxOutName}.json").toFile()
