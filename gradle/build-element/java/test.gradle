@@ -88,7 +88,12 @@ test {
 		jvmArgs(['-XX:+EnableDynamicAgentLoading', '-Xshare:off'])
 	}
 
-	afterSuite { desc, result ->
+	// TestListener instead of afterSuite(Closure), which is deprecated since Gradle 9
+	addTestListener([
+		beforeSuite: { desc -> },
+		beforeTest: { desc -> },
+		afterTest: { desc, result -> },
+		afterSuite: { desc, result ->
 		if (desc.parent == null) {
 			def totalTests = result.testCount
 			def successfulTests = result.successfulTestCount
@@ -101,7 +106,8 @@ test {
 				printInfo("> Tests: " + colorize(HIGHLITE_LEVEL, "${totalTests}") + " executed, " + colorize(HIGHLITE_LEVEL, "${successfulTests}") + " successful, " + colorize(HIGHLITE_LEVEL, "${skippedTests}") + " skipped, " + colorize(HIGHLITE_LEVEL, "${failedTests}") + " failed.")
 			}
 		}
-	}
+		}
+	] as TestListener)
 }
 
 

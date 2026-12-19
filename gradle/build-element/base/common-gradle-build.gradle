@@ -283,8 +283,9 @@ ext.downloadCommonGradleBuildHome = { ->
 		//	new File(checkstyleFile).delete()
 		//}
 		
-		def files = new FileNameFinder().getFileNames(commonGradleBuildHomeBase, '*.tsp')
-		if (files!=null) {
+		// plain JDK lookup: groovy.util.FileNameFinder is gone in Groovy 4 (Gradle 9+)
+		def files = new File("${commonGradleBuildHomeBase}").listFiles({ f -> f.isFile() && f.name.endsWith('.tsp') } as FileFilter)?.collect { it.path } ?: []
+		if (files) {
 			logInfo("Removes file to force common build to use newest version: " + files)
 			files.each { new File(it).delete()}
 		}

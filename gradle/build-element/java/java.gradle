@@ -85,7 +85,7 @@ tasks.withType(JavaCompile) { compile ->
 		}
 	}
 
-	// print source and target compatibility — use getProperty to avoid JavaPluginConvention access
+	// print source and target compatibility — the values are ext properties (see defaults.gradle), so no JavaPluginConvention access
 	def srcCompat = project.getProperty('sourceCompatibility')
 	def tgtCompat = project.getProperty('targetCompatibility')
 	if (srcCompat!=null && !srcCompat.toString().isEmpty() && tgtCompat!=null && !tgtCompat.toString().isEmpty()) {

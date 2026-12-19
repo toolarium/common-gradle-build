@@ -54,6 +54,13 @@ import org.asciidoctor.gradle.jvm.AsciidoctorJExtension
 
 if (!project.getProperty('IS_NEW') && project.hasProperty('supportAsciiDoctor') && project.getProperty('supportAsciiDoctor') /*&& new File("$asciidocSourceDirectory").exists()*/) {
 
+    // asciidoctor-gradle 4.x (Gradle 9+): AsciidoctorJExtension needs the grolifant ProjectOperations extension, which is normally
+    // registered by the AsciidoctorBasePlugin; since the plugin is not applied here, register it the same way the plugin does.
+    // Looked up at runtime because the class does not exist in the 3.x classpath (Gradle 6/7/8).
+    if (cgbGradleMajor >= 9) {
+        Class.forName('org.ysb33r.grolifant.api.core.ProjectOperations', true, AsciidoctorJExtension.classLoader).maybeCreateExtension(project)
+    }
+
     // Create asciidoctorj extension manually
     extensions.create('asciidoctorj', AsciidoctorJExtension, project)
 

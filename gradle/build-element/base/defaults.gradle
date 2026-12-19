@@ -117,7 +117,16 @@ setCommonGradleDefaultPropertyIfNull("commonGradleBuildElementPath", "${commonGr
 
 // template directories
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplatePathName", "template")
-setCommonGradleDefaultPropertyIfNull("commonGradleTemplatePath", "${commonGradleBuildUrl}/${commonGradleTemplatePathName}")
+// templates are read with java.io.File: turn a file: url (e.g. COMMON_GRADLE_BUILD_URL=file:/C:/...) into a local path
+def commonGradleBuildTemplateBase = "${commonGradleBuildUrl}".toString()
+if (commonGradleBuildTemplateBase.startsWith("file:")) {
+	try {
+		commonGradleBuildTemplateBase = new File(new URI(commonGradleBuildTemplateBase)).path.replace('\\', '/')
+	} catch (Exception e) {
+		commonGradleBuildTemplateBase = commonGradleBuildTemplateBase.replaceFirst('^file:/*', '')
+	}
+}
+setCommonGradleDefaultPropertyIfNull("commonGradleTemplatePath", "${commonGradleBuildTemplateBase}/${commonGradleTemplatePathName}")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateAgenticPath", "${commonGradleTemplatePath}/agentic")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateBasePath", "${commonGradleTemplatePath}/base")
 setCommonGradleDefaultPropertyIfNull("commonGradleTemplateCheckstylePath", "${commonGradleTemplatePath}/checkstyle")
@@ -294,12 +303,18 @@ setCommonGradleDefaultPropertyIfNull("projectType", "java-library")
 /***************************************************************************************
  * compile settings
  ***************************************************************************************/
-//setCommonGradleDefaultPropertyIfNull("sourceCompatibility", JavaVersion.VERSION_1_8)
-//setCommonGradleDefaultPropertyIfNull("targetCompatibility", JavaVersion.VERSION_1_8)
-//setCommonGradleDefaultPropertyIfNull("sourceCompatibility", JavaVersion.VERSION_11)
-//setCommonGradleDefaultPropertyIfNull("targetCompatibility", JavaVersion.VERSION_11)
-setCommonGradleDefaultPropertyIfNull("sourceCompatibility", parseVersion("${System.properties['java.version']}"))
-setCommonGradleDefaultPropertyIfNull("targetCompatibility", parseVersion("${System.properties['java.version']}"))
+// When the java plugin is applied before common.gradle (e.g. plugins { id 'io.quarkus' }), project.hasProperty('sourceCompatibility')
+// is answered by the deprecated JavaPluginConvention and no ext value would be set; every later project.getProperty('sourceCompatibility')
+// would then go through the convention as well. Therefore check the extra properties (gradle.properties / -P values land there) and
+// take the default from the java extension if present: once the ext value exists, the convention is never consulted.
+['sourceCompatibility', 'targetCompatibility'].each { compatibilityName ->
+	if (!project.ext.has(compatibilityName)) {
+		def javaExtension = project.extensions.findByType(JavaPluginExtension)
+		def compatibilityValue = (javaExtension != null) ? javaExtension."${compatibilityName}" : "${System.properties['java.version']}"
+		project.ext.set(compatibilityName, parseVersion("${compatibilityValue}"))
+		logInfo("Set [" + colorize(HIGHLITE_LEVEL, compatibilityName) + colorize(INFO_LEVEL, '] to: [') + colorize(HIGHLITE_LEVEL, project.ext.get(compatibilityName)) + colorize(INFO_LEVEL, ']'))
+	}
+}
 setCommonGradleDefaultPropertyIfNull("fileEncoding", "UTF-8")
 setCommonGradleDefaultPropertyIfNull("excelFileEncoding", "UTF-8")
 setCommonGradleDefaultPropertyIfNull("compileJavaFork", false)
