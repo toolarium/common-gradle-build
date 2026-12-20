@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.2] - 2026-12-20
+### Fixed
+- Quarkus: the build failed with `Could not find guice-5.1.0-classes.jar`; `mavenLocal()` is now the last plugin repository in `settings.gradle`.
+
 ## [1.7.1] - 2026-12-19
 ### Fixed
 - CycloneDX SBOM: only the configured `cyclonedxOutputFormat` is written. Before, the plugin also wrote and validated `build/reports/cyclonedx-direct/bom.xml`, which failed the build for a dependency whose pom has a license with an empty name.

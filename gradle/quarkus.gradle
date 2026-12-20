@@ -342,6 +342,98 @@ ext.runRequestedQuarkusMigration = { ->
 
 
 /***************************************************************************************
+ * Moves mavenLocal() to the end of the plugin repositories (pluginManagement) in the
+ * settings.gradle. As first repository Gradle takes a module from ~/.m2 as soon as its
+ * pom is there, also when an artifact is missing (e.g. guice-5.1.0-classes.jar, which
+ * the quarkus resolver does not download), and the plugin classpath cannot be resolved.
+ * Returns true if the file was changed.
+ ***************************************************************************************/
+ext.settingsMavenLocalRepository = "mavenLocal()"
+ext.updateSettingsPluginRepositories = { settingsFile = settingsGradleFile ->
+	def file = new File("" + settingsFile)
+	if (!file.canRead()) {
+		return false
+	}
+
+	try {
+		def text = file.getText("UTF-8")
+		def lineSeparator = "\n"
+		if (text.contains("\r\n")) {
+			lineSeparator = "\r\n"
+		}
+		def lines = new ArrayList(text.readLines())
+
+		// find the repositories block inside pluginManagement
+		def depth = 0
+		def repositoriesStart = -1
+		def repositoriesEnd = -1
+		for (int i = 0; i < lines.size(); i++) {
+			def line = lines[i].trim()
+			if (line.startsWith("//")) {
+				continue
+			}
+			if (depth == 0) {
+				if (line ==~ /^pluginManagement\s*\{.*/) {
+					depth = line.count("{") - line.count("}")
+				}
+				continue
+			}
+			if (repositoriesStart < 0 && depth == 1 && line ==~ /^repositories\s*\{.*/) {
+				repositoriesStart = i
+			}
+			depth += line.count("{") - line.count("}")
+			if (repositoriesStart >= 0 && depth <= 1) {
+				repositoriesEnd = i
+				break
+			}
+			if (depth <= 0) {
+				break
+			}
+		}
+		// only a repositories block with its closing brace on its own line
+		if (repositoriesStart < 0 || repositoriesEnd < 0 || lines[repositoriesEnd].trim() != "}") {
+			return false
+		}
+
+		// mavenLocal() only on the direct level of the repositories block (not inside e.g. exclusiveContent)
+		def mavenLocalIndex = -1
+		def lastEntryIndex = -1
+		def entryDepth = 0
+		for (int i = repositoriesStart + 1; i < repositoriesEnd; i++) {
+			def line = lines[i].trim()
+			if (line.isEmpty() || line.startsWith("//")) {
+				continue
+			}
+			if (mavenLocalIndex < 0 && entryDepth == 0 && line == settingsMavenLocalRepository) {
+				mavenLocalIndex = i
+			}
+			entryDepth += line.count("{") - line.count("}")
+			lastEntryIndex = i
+		}
+		if (mavenLocalIndex < 0 || mavenLocalIndex >= lastEntryIndex) {
+			return false
+		}
+
+		// after the removal the last entry is at lastEntryIndex - 1, insert behind it
+		def mavenLocalLine = lines.remove((int) mavenLocalIndex)
+		lines.add(lastEntryIndex, mavenLocalLine)
+
+		def newText = lines.join(lineSeparator)
+		if (text.endsWith("\n")) {
+			newText += lineSeparator
+		}
+		file.setText(newText, "UTF-8")
+		addCommonGradlePropertyList("changedFileSet", file.getPath())
+		printInfo("> Moved " + colorize(HIGHLITE_LEVEL, settingsMavenLocalRepository) + " to the end of the plugin repositories in " + colorize(HIGHLITE_LEVEL, file.getPath()) + " (takes effect with the next build).")
+		return true
+	} catch (Exception e) {
+		printWarn("Could not update the plugin repositories in " + file.getPath() + ": " + e.getMessage())
+	}
+	return false
+}
+
+
+/***************************************************************************************
  * Validate the quarkus version
  ***************************************************************************************/
 ext.validateQuarkusVersion = { ->
@@ -792,6 +884,9 @@ projectValidation {
 		    createFileFromTemplate("${quarkusResourcePath}/index.html", getTemplateFile("index.html.template"))
 		}
 	}
+
+	// mavenLocal() as first plugin repository breaks the plugin classpath (missing guice classes jar)
+	updateSettingsPluginRepositories()
 
 	// migration by hand (cb migrate-quarkus-lts), otherwise validate the quarkus version
 	if (!runRequestedQuarkusMigration()) {
