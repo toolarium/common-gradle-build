@@ -74,21 +74,48 @@ configurations.configureEach {
             else if (ver?.startsWith('2.21.')) { details.useVersion '2.21.7'; details.because 'pin 2.21.x to latest patch' }
             else if (ver?.startsWith('2.22.')) { details.useVersion '2.22.3'; details.because 'pin 2.22.x to latest patch' }
         }
-        // jackson-annotations: keep in sync with core/databind
+        // jackson-annotations: from 2.20 on released as major.minor only (no patch versions, e.g. 2.21, not 2.21.7)
         if (details.requested.group == 'com.fasterxml.jackson.core' && details.requested.name == 'jackson-annotations') {
             def ver = details.requested.version
-            if (ver?.startsWith('2.18.'))      { details.useVersion '2.18.11'; details.because 'pin 2.18.x to match core/databind' }
-            else if (ver?.startsWith('2.19.')) { details.useVersion '2.21.7'; details.because '2.19.x has no fix; upgrade to 2.21.x' }
-            else if (ver?.startsWith('2.21.')) { details.useVersion '2.21.7'; details.because 'pin 2.21.x to match core/databind' }
-            else if (ver?.startsWith('2.22.')) { details.useVersion '2.22.3'; details.because 'pin 2.22.x to match core/databind' }
+            if (ver != null) {
+                if (ver.startsWith('2.18.')) {
+                    details.useVersion '2.18.11'
+                    details.because 'pin 2.18.x to match core/databind'
+                } else if (ver.startsWith('2.19.')) {
+                    details.useVersion '2.21'
+                    details.because '2.19.x has no fix; upgrade to 2.21 line'
+                } else if (ver.startsWith('2.21.')) {
+                    details.useVersion '2.21'
+                    details.because 'annotations 2.21 line has no patch versions'
+                } else if (ver.startsWith('2.22.')) {
+                    details.useVersion '2.22'
+                    details.because 'annotations 2.22 line has no patch versions'
+                }
+            }
         }
         // jackson-databind: pin each active minor line to latest patch
         if (details.requested.group == 'com.fasterxml.jackson.core' && details.requested.name == 'jackson-databind') {
             def ver = details.requested.version
-            if (ver?.startsWith('2.18.'))      { details.useVersion '2.18.11'; details.because 'pin 2.18.x to latest patch' }
-            else if (ver?.startsWith('2.19.')) { details.useVersion '2.21.7'; details.because '2.19.x has no fix; upgrade to 2.21.x' }
-            else if (ver?.startsWith('2.21.')) { details.useVersion '2.21.7'; details.because 'pin 2.21.x to latest patch' }
-            else if (ver?.startsWith('2.22.')) { details.useVersion '2.22.3'; details.because 'pin 2.22.x to latest patch' }
+            if (ver != null) {
+                if (ver.startsWith('2.18.')) {
+                    details.useVersion '2.18.11'
+                    details.because 'pin 2.18.x to latest patch'
+                } else if (ver.startsWith('2.19.')) {
+                    details.useVersion '2.21.7'
+                    details.because '2.19.x has no fix; upgrade to 2.21.x'
+                } else if (ver.equals('2.21') || ver.startsWith('2.21.')) {
+                    // 2.21 without patch: openapi projects that request databind with the annotations version
+                    details.useVersion '2.21.7'
+                    details.because 'pin 2.21.x to latest patch'
+                } else if (ver.equals('2.22') || ver.startsWith('2.22.')) {
+                    details.useVersion '2.22.3'
+                    details.because 'pin 2.22.x to latest patch'
+                } else if (ver ==~ /\d+\.\d+/) {
+                    // major.minor without patch (annotations version scheme) does not exist for databind
+                    details.useVersion "${ver}.0"
+                    details.because 'databind has no major.minor version; use first patch'
+                }
+            }
         }
         // logback-classic and logback-core must always be kept in sync
         if (details.requested.group == 'ch.qos.logback' && (details.requested.name == 'logback-classic' || details.requested.name == 'logback-core')) {

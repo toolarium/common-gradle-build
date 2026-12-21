@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.3] - 2026-12-21
+### Fixed
+- OpenAPI projects and projects with a Jackson 2.19, 2.21 or 2.22 dependency failed with `Could not find com.fasterxml.jackson.core:jackson-annotations:2.21.7`; `jackson-annotations` is now pinned to `2.21` or `2.22`.
+### Changed
+- Default `commonGradleJacksonAnnotationVersion` updated to `2.21` (was `2.19.4`); `jackson-databind` resolves to `2.21.7`.
+
 ## [1.7.2] - 2026-12-20
 ### Fixed
 - Quarkus: the build failed with `Could not find guice-5.1.0-classes.jar`; `mavenLocal()` is now the last plugin repository in `settings.gradle`.

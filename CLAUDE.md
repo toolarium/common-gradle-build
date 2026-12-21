@@ -130,6 +130,7 @@ Scaffolding templates (~90 files) for new projects: build files, Dockerfiles, Ku
 - Use `grep -qF --` for pattern matching to handle patterns starting with `-`.
 - Use `printf '%s\n'` (not `echo`) when creating test files with backslashes to avoid shell-dependent escape interpretation.
 - Run with: `bash test/template/quarkus/toolarium-java-runner-test.sh`, `bash test/template/quarkus/cb-meminfo-test.sh`, and `bash test/template/nodejs/apply-subpath-test.sh`.
+- Dependency pinning test: `test/dependency-management/dependency-management-test.sh` resolves the `PIN_CASES` of `gradle/build-element/base/dependency-management.gradle` and every `force` of its `quarkusPluginVersion` blocks against Maven Central, and fails on a missing version, a wrong pin, or a `useVersion` value without a case. Needs Gradle (`GRADLE` or on the PATH), Java 17+ and network. Add a case to `PIN_CASES` with every new `useVersion`. Run with: `bash test/dependency-management/dependency-management-test.sh`.
 - Quarkus migration tool tests live in `test/quarkus-migration/` (`quarkus-migration-launcher-test.sh`, `3.40/` and `4.0/quarkus-migration-test.sh`). They need Java 17+ (`JAVA_HOME`), find the tool in `gradle/build-element/quarkus/migration`, and compare `fixture/` against `expected/` byte by byte. Those directories are `-text` in `.gitattributes`, so never let git or an editor convert their line endings.
 
 ## Quarkus Migration Tool (`gradle/build-element/quarkus/migration/`)
