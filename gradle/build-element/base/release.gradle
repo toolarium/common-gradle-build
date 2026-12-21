@@ -489,8 +489,10 @@ releasePrepareSnapshot.finalizedBy('build')
 task releaseVerification(dependsOn: ['releasePrepare']) {
 	group = 'Release'
 	description = 'Release verification.'
-	def isValidBuildRV = project.hasProperty('validBuild') && project.getProperty('validBuild')
-	onlyIf { return isValidBuildRV }
+	def rvProjectExt = project.ext // validBuild is read at execution time: projectValidation and addError can reset it
+	onlyIf {
+		return rvProjectExt.has('validBuild') && rvProjectExt.get('validBuild')
+	}
 
 	def rvHasChangedFileSet = project.hasProperty('changedFileSet')
 	def rvIsRelease = project.hasProperty('isReleaseVersion') && "true".equalsIgnoreCase("" + project.getProperty('isReleaseVersion'))
@@ -610,8 +612,10 @@ task releaseVerification(dependsOn: ['releasePrepare']) {
 task publishRelease() {
 	group = 'Release'
 	description = 'Publish release.'
-	def isValidBuildPR = project.hasProperty('validBuild') && project.getProperty('validBuild')
-	onlyIf { return isValidBuildPR }
+	def prProjectExt = project.ext // validBuild is read at execution time: projectValidation and addError can reset it
+	onlyIf {
+		return prProjectExt.has('validBuild') && prProjectExt.get('validBuild')
+	}
 
 	def prDoPublish = project.hasProperty("commonGradleBuildReleasePublish") && project.getProperty("commonGradleBuildReleasePublish")
 	def prPublishUrl = project.getProperty('mavenPublishUrl')
@@ -701,8 +705,10 @@ if (project.hasProperty('isSnapshotVersion') && project.getProperty('isSnapshotV
 	task release(dependsOn: ['releasePrepareSnapshot']) {
 		group = 'Release'
 		description = 'Release the current version as snapshot.'
-		def isValidBuildSnap = project.hasProperty('validBuild') && project.getProperty('validBuild')
-		onlyIf { return isValidBuildSnap }
+		def snapProjectExt = project.ext // validBuild is read at execution time: projectValidation and addError can reset it
+		onlyIf {
+			return snapProjectExt.has('validBuild') && snapProjectExt.get('validBuild')
+		}
 
 		doFirst {
 			updateReleaseArtefact(true)
@@ -717,12 +723,13 @@ if (project.hasProperty('isSnapshotVersion') && project.getProperty('isSnapshotV
 	task release(dependsOn: ['releaseVerification']) {
 		group = 'Release'
 		description = 'Release the current version.'
-		def isValidBuildRel = project.hasProperty('validBuild') && project.getProperty('validBuild')
-		onlyIf { return isValidBuildRel }
+		def relProjectExt = project.ext // validBuild is read at execution time: projectValidation and addError can reset it
+		onlyIf {
+			return relProjectExt.has('validBuild') && relProjectExt.get('validBuild')
+		}
 
 		def relIsUpdateVersion = project.hasProperty('isReleaseUpdateVersion') && "true".equalsIgnoreCase("" + project.getProperty('isReleaseUpdateVersion'))
 		def relSupportSnapshot = project.hasProperty("commonGradleBuildSupportSnapshotHandling") && project.getProperty("commonGradleBuildSupportSnapshotHandling")
-		def relProjectExt = project.ext
 		def relUpdateChangelog = project.hasProperty('changelogUpdateFileAfterRelease') && project.getProperty('changelogUpdateFileAfterRelease')
 		def relCreateChangelog = project.hasProperty('createChangelogFile') && project.getProperty('createChangelogFile')
 		def relHasChangelogType = project.hasProperty('changelogDefaultType') && !project.getProperty('changelogDefaultType').toString().isEmpty()

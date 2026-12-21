@@ -604,7 +604,7 @@ task dockerPush {
 	group = 'Build'
 	description = 'Pusha container image.'
     dependsOn dockerBuild 
-	def isValidBuild = project.hasProperty('validBuild') && project.getProperty('validBuild')
+	def pushProjectExt = project.ext // validBuild is read at execution time: projectValidation and addError can reset it
 	def isNewProject = project.getProperty('IS_NEW')
 	def isSnapshot = project.ext.isSnapshotVersion
 	def snapRepoHost = project.getProperty('dockerSnapshotRepositoryHost')
@@ -629,7 +629,9 @@ task dockerPush {
 		pushDockerName = project.getProperty("dockerName").toString()
 	}
 	def pushCleanupAfter = project.hasProperty("dockerCleanupAfterPublish") && project.getProperty("dockerCleanupAfterPublish")
-	onlyIf { return isValidBuild }
+	onlyIf {
+		return pushProjectExt.has('validBuild') && pushProjectExt.get('validBuild')
+	}
 
 	doLast {
 		if (!isNewProject && checkDockerInstallation()) {

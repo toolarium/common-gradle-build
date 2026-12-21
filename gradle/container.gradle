@@ -84,6 +84,11 @@ project.ext.set("buildAlwaysDockerImage", true)
 apply from: "${commonGradleBuildElementPath}/base.gradle"
 apply from: "${commonGradleBuildElementPath}/base/gradle.gradle"
 apply from: "${commonGradleBuildElementPath}/base/run.gradle"
+
+// kubernetesSupport must be set before kubernetes.gradle is applied: its tasks read it at configuration time
+if (new File("${srcKubernetesDirectory}").exists()) {
+	project.ext.set("kubernetesSupport", true)
+}
 apply from: "${commonGradleBuildElementPath}/base/kubernetes.gradle"
 
 
@@ -118,8 +123,6 @@ task customJar(type: Jar) { jar ->
 
 
 if (new File("${srcKubernetesDirectory}").exists()) {
-	project.ext.set("kubernetesSupport", true)
-
 	// add docker prefix tag
 	def dockerTagPrefix = ""
 	if (project.ext.isSnapshotVersion) {
