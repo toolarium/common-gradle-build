@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.4] - 2026-12-21
+### Fixed
+- Vulnerability scanner: on Linux with only docker installed, the build failed with `Cannot run program "nerdctl"`; the image scan now uses the container runtime detected by the build and is skipped with a warning when the runtime is not available.
+
 ## [1.7.3] - 2026-12-21
 ### Fixed
 - OpenAPI projects and projects with a Jackson 2.19, 2.21 or 2.22 dependency failed with `Could not find com.fasterxml.jackson.core:jackson-annotations:2.21.7`; `jackson-annotations` is now pinned to `2.21` or `2.22`.
