@@ -5,9 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.7.5] - 2026-12-22
+## [1.7.6] - 2026-12-22
 ### Fixed
 - Quarkus: the build had problems because checkstyle ran before the tests; as before 1.7.0, checkstyle no longer has a fixed order before the tests.
+
+## [1.7.5] - 2026-12-22
+### Fixed
+- Container projects: the kubernetes jar file was missing.
+- Container push, release, publish and the vulnerability scanner are now skipped when the project validation reports an error during the build.
 
 ## [1.7.4] - 2026-12-21
 ### Fixed
