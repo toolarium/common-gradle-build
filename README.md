@@ -1011,7 +1011,7 @@ Example: `kubernetesQuarkusReadinessCheckPath`, `kubernetesNodeLivenessFailureTh
 | Property | Default | Description |
 |----------|---------|-------------|
 | `hasToolariumEnumConfiguration` | `true` | Enable enum configuration support |
-| `toolariumEnumConfigurationVersion` | `1.2.0` | Enum configuration library version |
+| `toolariumEnumConfigurationVersion` | `1.3.5` | Enum configuration library version |
 | `enumConfigurationDocAsciidoc` | `true` | Generate AsciiDoc documentation |
 | `enumConfigurationDocMarkdown` | `true` | Generate Markdown documentation |
 | `enumConfigurationDocOutputPath` | `build/generated/sources/doc` | Documentation output directory |
