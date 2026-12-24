@@ -17,7 +17,7 @@ coverage/
 
 # Ignore build output directory
 bin/
-build/
+/build/
 build-eclipse/
 .next
 .nuxt
@@ -56,6 +56,12 @@ pids
 *.ipr
 *.iml
 *.iws
+
+# Eclipse
+.checkstyle
+.classpath
+.project
+.settings
 
 # NetBeans
 nb-configuration.xml

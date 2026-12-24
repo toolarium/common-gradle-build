@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.8] - 2026-12-24
+### Changed
+- Snapshot builds now remove a tracked `.checkstyle` from git; the file stays on disk. It is part of the default `disallowedCheckedInFiles`.
+- Snapshot builds now add all missing `disallowedCheckedInFiles` entries to `.gitignore`, also if nothing is tracked; commit the changed `.gitignore` once. Disable it with `gitCleanupDisallowedFiles=false` or `CB_DISABLE_GIT_CLEANUP=true`.
+- New projects ignore `.checkstyle`, `.classpath`, `.project` and `.settings`, and the `build` directory only in the project root.
+### Fixed
+- The git cleanup added `build` to `.gitignore` for all directories, so a Java package named `build` was ignored too; entries are now added for the project root only, e.g. `/build`.
+- `disallowedCheckedInFiles` now also accepts a list without a space after the comma and entries with slashes, e.g. `target/`.
+
 ## [1.7.7] - 2026-12-23
 ### Changed
 - Default `toolariumEnumConfigurationVersion` updated to `1.3.5` (was `1.3.4`).

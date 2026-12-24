@@ -453,7 +453,7 @@ Git operations via grgit library:
 
 ### Git Cleanup of Disallowed Tracked Files
 
-The framework automatically detects and removes files from the git index that should not be checked in (e.g., `build/`, `.gradle/`, `.idea/`, `.vscode/`, `.settings/`, `.classpath`, `.project`). On snapshot builds, if any of these directories or files are tracked, they are removed from the git cache (`git rm --cached`) and appended to `.gitignore` so they stay untracked going forward.
+The framework automatically detects and removes files from the git index that should not be checked in (e.g., `build/`, `.gradle/`, `.idea/`, `.vscode/`, `.settings/`, `.checkstyle`, `.classpath`, `.project`). On snapshot builds, if any of these directories or files are tracked, they are removed from the git cache (`git rm --cached`); the files stay on disk. Entries missing in `.gitignore` are always added, also if nothing is tracked, so they stay untracked going forward. They are added for the project root only (e.g. `/build`), so a Java package named `build` is not ignored.
 
 This prevents accidental commits of IDE settings, build output, and other local-only files.
 
@@ -462,7 +462,7 @@ This prevents accidental commits of IDE settings, build output, and other local-
 | Property | Default | Description |
 |----------|---------|-------------|
 | `gitCleanupDisallowedFiles` | `true` | Enable automatic cleanup of disallowed tracked files |
-| `disallowedCheckedInFiles` | `build, .gradle, .classpath, .project, .settings, .idea, .vscode` | Comma-separated list of files/directories to remove from git index |
+| `disallowedCheckedInFiles` | `build, .gradle, .checkstyle, .classpath, .project, .settings, .idea, .vscode` | Comma-separated list of files/directories to remove from git index and to keep in `.gitignore` |
 
 Set `CB_DISABLE_GIT_CLEANUP=true` as an environment variable to disable this feature without changing project properties.
 

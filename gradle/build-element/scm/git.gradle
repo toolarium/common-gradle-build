@@ -410,7 +410,8 @@ ext.removeFromGitCache = { inputPatterns ->
 
 
 /**
- * Cleanup disallowed tracked files from git index and add them to .gitignore.
+ * Cleanup disallowed tracked files from git index and ensure that all disallowed
+ * entries are part of .gitignore, also if they are not tracked.
  * Only runs on snapshot builds. Can be disabled via environment variable
  * CB_DISABLE_GIT_CLEANUP=true or property gitCleanupDisallowedFiles=false.
  */
@@ -450,15 +451,10 @@ ext.cleanupDisallowedTrackedFiles = { ->
 		trackedFiles = "git ls-files".execute(null, new File(rootDirectory)).text.trim()
 	} catch (Exception e) {
 		logInfo("Could not read tracked files from git: " + e.getMessage())
-		return
-	}
-
-	if (trackedFiles.isEmpty()) {
-		return
 	}
 
 	def trackedFileList = trackedFiles.split('\n').collect { it.trim().replace('\\', '/') }
-	def disallowedList = project.getProperty('disallowedCheckedInFiles').toString().split(', ').collect { it.trim() }.findAll { !it.isEmpty() }
+	def disallowedList = project.getProperty('disallowedCheckedInFiles').toString().split(',').collect { normalizeGitIgnoreEntry(it) }.findAll { !it.isEmpty() }
 	def patternsToRemove = []
 
 	for (def disallowed : disallowedList) {
@@ -475,39 +471,81 @@ ext.cleanupDisallowedTrackedFiles = { ->
 
 	if (patternsToRemove.isEmpty()) {
 		logInfo("No disallowed tracked files found in git index.")
-		return
+	} else {
+		// remove from git cache
+		printInfo("> Cleanup disallowed tracked files from git index: " + colorize(HIGHLITE_LEVEL, patternsToRemove.join(', ')))
+		removeFromGitCache(patternsToRemove)
 	}
 
-	// remove from git cache
-	printInfo("> Cleanup disallowed tracked files from git index: " + colorize(HIGHLITE_LEVEL, patternsToRemove.join(', ')))
-	removeFromGitCache(patternsToRemove)
+	// all disallowed entries have to be ignored, also if they are not tracked
+	addToGitIgnore(disallowedList)
+}
 
-	// add to .gitignore if not already present
+
+/**
+ * Reduce the notations of a .gitignore entry to the plain path: /build, build/ or build/* to build
+ */
+ext.normalizeGitIgnoreEntry = { entry ->
+	def result = entry.toString().trim()
+	for (def prefix : ['**/', '/']) {
+		if (result.startsWith(prefix)) {
+			result = result.substring(prefix.length())
+		}
+	}
+	for (def suffix : ['/**', '/*', '/']) {
+		if (result.endsWith(suffix)) {
+			result = result.substring(0, result.length() - suffix.length())
+		}
+	}
+	return result
+}
+
+
+/**
+ * Add entries to .gitignore if they are not already present. An entry counts as present in any
+ * notation of the same path: build, /build, build/ or build/*
+ */
+ext.addToGitIgnore = { entries ->
 	def gitIgnoreFile = new File(rootDirectory, '.gitignore')
 	def gitIgnoreContent = ""
 	if (gitIgnoreFile.exists()) {
 		gitIgnoreContent = gitIgnoreFile.text
 	}
 
-	def gitIgnoreLines = gitIgnoreContent.split('\n').collect { it.trim() }
+	def ignoredEntries = []
+	for (def line : gitIgnoreContent.split('\n')) {
+		ignoredEntries.add(normalizeGitIgnoreEntry(line))
+	}
+
 	def entriesToAdd = []
-	for (def pattern : patternsToRemove) {
-		def entryDir = pattern + '/'
-		if (!gitIgnoreLines.contains(pattern) && !gitIgnoreLines.contains(entryDir)) {
-			entriesToAdd.add(pattern)
+	for (def entry : entries) {
+		if (!ignoredEntries.contains(entry) && !entriesToAdd.contains(entry)) {
+			entriesToAdd.add(entry)
 		}
 	}
 
-	if (!entriesToAdd.isEmpty()) {
-		printInfo("> Adding to " + colorize(HIGHLITE_LEVEL, '.gitignore') + ": " + colorize(HIGHLITE_LEVEL, entriesToAdd.join(', ')))
-		gitIgnoreFile.withWriterAppend { w ->
-			if (gitIgnoreContent.length() > 0 && !gitIgnoreContent.endsWith('\n')) {
-				w << NELINE
+	if (entriesToAdd.isEmpty()) {
+		return
+	}
+
+	// keep the line endings of the existing file
+	def newLine = NELINE
+	if (gitIgnoreContent.contains('\r\n')) {
+		newLine = '\r\n'
+	}
+
+	printInfo("> Adding to " + colorize(HIGHLITE_LEVEL, '.gitignore') + ": " + colorize(HIGHLITE_LEVEL, entriesToAdd.join(', ')))
+	gitIgnoreFile.withWriterAppend { w ->
+		if (gitIgnoreContent.length() > 0) {
+			if (!gitIgnoreContent.endsWith('\n')) {
+				w << newLine
 			}
-			w << NELINE << "# Disallowed checked-in files (auto-cleaned by common-gradle-build)" << NELINE
-			for (def entry : entriesToAdd) {
-				w << entry << NELINE
-			}
+			w << newLine
+		}
+		w << "# Disallowed checked-in files (added by common-gradle-build)" << newLine
+		for (def entry : entriesToAdd) {
+			// only in the project root, otherwise e.g. a java package with the name build is ignored too
+			w << "/" << entry << newLine
 		}
 	}
 }
@@ -610,7 +648,7 @@ ext.createGitFiles = { overwrite = false ->
 				<< ".gradle" << NELINE \
 				<< NELINE \
 				<< "# Ignore Gradle build output directory" << NELINE \
-				<< "build" << NELINE \
+				<< "/build" << NELINE \
 				<< NELINE \
 				<< "# Ignore logs output directory" << NELINE \
 				<< "logs" << NELINE \
@@ -618,8 +656,21 @@ ext.createGitFiles = { overwrite = false ->
 				<< "# Ignore temp output directory" << NELINE \
 				<< "temp" << NELINE \
 				<< NELINE \
+				<< "# Ignore environment file, it can contain credentials" << NELINE \
+				<< ".env" << NELINE \
+				<< NELINE \
 				<< "# Java build artifacts class files" << NELINE \
 				<< "*.class" << NELINE \
+				<< NELINE \
+				<< "# Eclipse" << NELINE \
+				<< ".checkstyle" << NELINE \
+				<< ".classpath" << NELINE \
+				<< ".project" << NELINE \
+				<< ".settings" << NELINE \
+				<< NELINE \
+				<< "# IDE / Editor" << NELINE \
+				<< ".idea" << NELINE \
+				<< ".vscode" << NELINE \
 				<< NELINE \
 				<< "# OSX files" << NELINE \
 				<< ".DS_Store" << NELINE \

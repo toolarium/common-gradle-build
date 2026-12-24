@@ -729,6 +729,7 @@ addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/.toolarium-agent
 setCommonGradleDefaultPropertyIfNull("gitCleanupDisallowedFiles", true)
 addCommonGradlePropertyList("disallowedCheckedInFiles", "build")
 addCommonGradlePropertyList("disallowedCheckedInFiles", ".gradle")
+addCommonGradlePropertyList("disallowedCheckedInFiles", ".checkstyle")
 addCommonGradlePropertyList("disallowedCheckedInFiles", ".classpath")
 addCommonGradlePropertyList("disallowedCheckedInFiles", ".project")
 addCommonGradlePropertyList("disallowedCheckedInFiles", ".settings")
