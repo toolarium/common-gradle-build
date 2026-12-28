@@ -93,7 +93,7 @@ if (srcIntegrationJavaDirectory.exists()) {
 
 		onlyIf {
 			if ("false".equalsIgnoreCase(integrationEnabled)) {
-				printInfo("> Integration tests are disabled by the environment variable " + colorize(HIGHLITE_LEVEL, INTEGRATION_ENABLED_ENV) + ".")
+				//printInfo("> Integration tests are disabled by the environment variable " + colorize(HIGHLITE_LEVEL, INTEGRATION_ENABLED_ENV) + ".")
 				return false
 			}
 			return true
@@ -123,11 +123,26 @@ if (srcIntegrationJavaDirectory.exists()) {
 			jvmArgs(['-XX:+EnableDynamicAgentLoading', '-Xshare:off'])
 		}
 
+		// Testcontainers reports a missing container engine with one of these messages (the second one from the second test class on)
+		def noContainerEngineMessages = ['Could not find a valid Docker environment', 'Previous attempts to find a Docker environment failed']
+		def isContainerEngineMissing = false
+		def checkContainerEngine = { result ->
+			result.exceptions.each { exception ->
+				def cause = exception
+				while (cause != null && !isContainerEngineMissing) {
+					def causeMessage = "${cause.message}".toString()
+					isContainerEngineMissing = noContainerEngineMessages.any { causeMessage.contains(it) }
+					cause = cause.cause
+				}
+			}
+		}
+
 		addTestListener([
 			beforeSuite: { desc -> },
 			beforeTest: { desc -> },
-			afterTest: { desc, result -> },
+			afterTest: { desc, result -> checkContainerEngine(result) },
 			afterSuite: { desc, result ->
+				checkContainerEngine(result)
 				if (desc.parent == null) {
 					def failedLevel = HIGHLITE_LEVEL
 					if (result.failedTestCount > 0) {
@@ -135,6 +150,10 @@ if (srcIntegrationJavaDirectory.exists()) {
 					}
 
 					printInfo("> Integration tests: " + colorize(HIGHLITE_LEVEL, "${result.testCount}") + " executed, " + colorize(HIGHLITE_LEVEL, "${result.successfulTestCount}") + " successful, " + colorize(HIGHLITE_LEVEL, "${result.skippedTestCount}") + " skipped, " + colorize(failedLevel, "${result.failedTestCount} failed") + ".")
+					if (isContainerEngineMissing) {
+						printInfo(colorize(ERROR_LEVEL, "> No container engine is running: the integration tests need one to start their containers."))
+						printInfo("  Start it (e.g. Rancher Desktop, Docker Desktop or Kiri) and run " + colorize(HIGHLITE_LEVEL, "cb ${INTEGRATION_NAME}") + " again.")
+					}
 				}
 			}
 		] as TestListener)

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Projects with the directory `src/integration/java` have the task `integration`, which runs only the integration tests; the build compiles them and runs checkstyle on them. Without this directory nothing changes; `cb integration` creates it if it is missing.
 - `CB_INTEGRATION_ENABLED=true` runs the integration tests in every build, `false` never runs them.
 - The coverage report also contains the integration tests if they were run.
+- If integration tests fail because no container engine is running, the build prints a clear message.
 - Projects with their own task `integrationTest` get a hint that the task `integration` is available.
 
 ## [1.7.8] - 2026-12-24

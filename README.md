@@ -268,10 +268,11 @@ The integration tests can use the main classes, and the classes and dependencies
 |--------------------------|------|------------------|
 | *(not set)* | Compiles them and runs checkstyle, does not run them | Runs only the integration tests |
 | `true` | Runs them too, after the unit tests | Runs only the integration tests |
-| `false` | Compiles them and runs checkstyle, does not run them | Does not run them, prints a message |
+| `false` | Compiles them and runs checkstyle, does not run them | Does not run them |
 
 - `cb test` always runs only the unit tests.
 - The results are written to `build/reports/junit-integration`. If the integration tests were run, they are added to the coverage report in `build/reports/testcoverage`.
+- Container tests with Testcontainers need a running container engine, e.g. Rancher Desktop, Docker Desktop or Kiri. If none is running, the tests fail and the build prints a message that says so.
 - `project.hasProperty('integration')` is `true` in a project with this directory, because Gradle also finds tasks by this name. Remove an own `-Pintegration` switch before you move tests to `src/integration`.
 - An own task `integrationTest` keeps working; the build prints a hint that the task `integration` is available. Remove or rename an own task `integration` before you create `src/integration/java`, otherwise the build fails because the task exists twice.
 

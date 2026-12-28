@@ -506,12 +506,13 @@ java -jar build/libs/my-library-1.0.0.jar</code></pre>
   <tbody>
     <tr><td><em>(not set)</em></td><td>Compiles them and runs checkstyle, does not run them</td><td>Runs only the integration tests</td></tr>
     <tr><td><code>true</code></td><td>Runs them too, after the unit tests</td><td>Runs only the integration tests</td></tr>
-    <tr><td><code>false</code></td><td>Compiles them and runs checkstyle, does not run them</td><td>Does not run them, prints a message</td></tr>
+    <tr><td><code>false</code></td><td>Compiles them and runs checkstyle, does not run them</td><td>Does not run them</td></tr>
   </tbody>
 </table>
 <ul>
   <li><code>cb test</code> always runs only the unit tests.</li>
   <li>The results are written to <code>build/reports/junit-integration</code>. If the integration tests were run, they are added to the coverage report in <code>build/reports/testcoverage</code>.</li>
+  <li>Container tests with Testcontainers need a running container engine, e.g. Rancher Desktop, Docker Desktop or Kiri. If none is running, the tests fail and the build prints a message that says so.</li>
   <li><code>project.hasProperty('integration')</code> is <code>true</code> in a project with this directory, because Gradle also finds tasks by this name. Remove an own <code>-Pintegration</code> switch before you move tests to <code>src/integration</code>.</li>
   <li>An own task <code>integrationTest</code> keeps working; the build prints a hint that the task <code>integration</code> is available. Remove or rename an own task <code>integration</code> before you create <code>src/integration/java</code>, otherwise the build fails because the task exists twice.</li>
 </ul>
