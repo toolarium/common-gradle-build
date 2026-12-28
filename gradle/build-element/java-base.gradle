@@ -32,6 +32,7 @@ apply from: "${commonGradleBuildElementPath}/java/publication.gradle"
 apply from: "${commonGradleBuildElementPath}/java/javaversion.gradle"
 apply from: "${commonGradleBuildElementPath}/java/checkstyle.gradle"
 apply from: "${commonGradleBuildElementPath}/java/testcoverage.gradle"
+apply from: "${commonGradleBuildElementPath}/java/integration.gradle"
 apply from: "${commonGradleBuildElementPath}/java/eclipse.gradle"
 
 try {

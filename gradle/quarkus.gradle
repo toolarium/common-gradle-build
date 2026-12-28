@@ -799,7 +799,7 @@ tasks.withType(JavaCompile) {
 			}
 			
 			def javaSourceFile = "${packagePath}/${runTimeDefaultsConfigSourceName}.java"
-			if (!new File(javaSourceFile).exists()) {
+			if (packagePath != null && !new File(javaSourceFile).exists()) { // only main and test have a generated source path
 				if (!createFileFromTemplate(javaSourceFile, getTemplateFile("${runTimeDefaultsConfigSourceName}.template"), true, false)) {
 					logInfo("Create " + colorize(HIGHLITE_LEVEL, "${packageName}.${runTimeDefaultsConfigSourceName}") + colorize(INFO_LEVEL, " with default values."))
 					new File(javaSourceFile).withWriter { w ->
@@ -866,6 +866,12 @@ prepareApplicationConfiguration {
  ***************************************************************************************/
 test {
     systemProperty "java.util.logging.manager", "org.jboss.logmanager.LogManager"
+}
+
+if (tasks.names.contains('integration')) {
+	tasks.named('integration') {
+		systemProperty "java.util.logging.manager", "org.jboss.logmanager.LogManager"
+	}
 }
 
 

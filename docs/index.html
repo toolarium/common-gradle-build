@@ -412,7 +412,7 @@
   </div>
   <div class="feature-card">
     <h4>Java Build</h4>
-    <p>JDK auto-detection, JUnit 5, Javadoc JAR, Maven publication with POM, GPG signing, Shadow/fat JARs. Executable JARs via <code>mainClassName</code> and <code>mainClassPath</code>.</p>
+    <p>JDK auto-detection, JUnit 5, optional <a href="#integration-tests">integration tests</a>, Javadoc JAR, Maven publication with POM, GPG signing, Shadow/fat JARs. Executable JARs via <code>mainClassName</code> and <code>mainClassPath</code>.</p>
   </div>
   <div class="feature-card">
     <h4>Container Support</h4>
@@ -493,6 +493,28 @@ sonarToken   = <span class="string">"your-token"</span></code></pre>
 <p>Then run:</p>
 <pre><code>gradle build
 java -jar build/libs/my-library-1.0.0.jar</code></pre>
+
+<h3 id="integration-tests">Integration Tests</h3>
+<p>Tests that need external resources, e.g. a database container or an external API, belong in <code>src/integration/java</code> (resources in <code>src/integration/resources</code>). The task <code>integration</code> exists only if this directory exists, for all Java project types. Projects without it are not affected. To start, call <code>cb integration</code>: it creates the missing directory.</p>
+<pre><code>dependencies {
+    integrationImplementation <span class="string">'org.testcontainers:junit-jupiter:1.21.4'</span>
+    integrationRuntimeOnly <span class="string">'org.postgresql:postgresql:42.7.13'</span>
+}</code></pre>
+<p>The integration tests can use the main classes, and the classes and dependencies of the unit tests.</p>
+<table>
+  <thead><tr><th><code>CB_INTEGRATION_ENABLED</code></th><th><code>cb</code></th><th><code>cb integration</code></th></tr></thead>
+  <tbody>
+    <tr><td><em>(not set)</em></td><td>Compiles them and runs checkstyle, does not run them</td><td>Runs only the integration tests</td></tr>
+    <tr><td><code>true</code></td><td>Runs them too, after the unit tests</td><td>Runs only the integration tests</td></tr>
+    <tr><td><code>false</code></td><td>Compiles them and runs checkstyle, does not run them</td><td>Does not run them, prints a message</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><code>cb test</code> always runs only the unit tests.</li>
+  <li>The results are written to <code>build/reports/junit-integration</code>. If the integration tests were run, they are added to the coverage report in <code>build/reports/testcoverage</code>.</li>
+  <li><code>project.hasProperty('integration')</code> is <code>true</code> in a project with this directory, because Gradle also finds tasks by this name. Remove an own <code>-Pintegration</code> switch before you move tests to <code>src/integration</code>.</li>
+  <li>An own task <code>integrationTest</code> keeps working; the build prints a hint that the task <code>integration</code> is available. Remove or rename an own task <code>integration</code> before you create <code>src/integration/java</code>, otherwise the build fails because the task exists twice.</li>
+</ul>
 </section>
 
 <!-- CONFIGURATION INTRO -->
@@ -520,6 +542,7 @@ java -jar build/libs/my-library-1.0.0.jar</code></pre>
     <tr><td><code>GRGIT_USER</code></td><td>Git username for release operations</td></tr>
     <tr><td><code>GRGIT_PASS</code></td><td>Git password/token for release operations</td></tr>
     <tr><td><code>CB_DISABLE_GIT_CLEANUP</code></td><td>Set to <code>true</code> to disable automatic cleanup of disallowed tracked files</td></tr>
+    <tr><td><code>CB_INTEGRATION_ENABLED</code></td><td>Set to <code>true</code> to run the integration tests in every build, <code>false</code> to never run them (see <a href="#integration-tests">Integration Tests</a>)</td></tr>
     <tr><td><code>CB_VULNERABILITY_SCANNER_ENABLED</code></td><td>Set to <code>true</code>/<code>false</code> to enable or disable vulnerability scanning (overrides <code>vulnerabilityScannerEnabled</code> property)</td></tr>
     <tr><td><code>CB_VULNERABILITY_SCANNER_ABORT</code></td><td>Set to <code>false</code> to report vulnerability findings as warnings without failing the build (overrides <code>vulnerabilityScannerAbortEnabled</code> property)</td></tr>
   </tbody>

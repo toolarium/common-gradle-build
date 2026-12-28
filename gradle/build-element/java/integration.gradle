@@ -1,0 +1,181 @@
+/*
+ * integration.gradle
+ *
+ * Copyright by toolarium, all rights reserved.
+ *
+ * This file is part of the toolarium common-gradle-build.
+ *
+ * The common-gradle-build is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * The common-gradle-build is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Foobar. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
+def INTEGRATION_NAME = 'integration' // name of the source set and of the task
+def INTEGRATION_TEST_TASK_NAME = 'integrationTest' // usual name of a project's own task
+def INTEGRATION_ENABLED_ENV = 'CB_INTEGRATION_ENABLED'
+
+
+/***************************************************************************************
+ * Integration tests: tests which need external resources, e.g. database containers or external APIs.
+ *
+ * Optional: the source set and the task only exist if the project has the directory src/integration/java.
+ * The build compiles the integration tests and runs checkstyle on them, the task integration runs them (and nothing
+ * else). The environment variable CB_INTEGRATION_ENABLED changes that: true runs them in every build, false never.
+ *
+ * If the task is called and the directory is missing, the directory is created. In all other builds the task must not
+ * exist without the directory: project.hasProperty('integration') also finds a task by its name.
+ ***************************************************************************************/
+def srcIntegrationJavaDirectory = file("${srcIntegrationDirectory}/java") // absolute: a relative java.io.File could point to the folder of the gradle daemon
+def isIntegrationCalled = gradle.startParameter.taskNames.any { it == INTEGRATION_NAME || it == ":${INTEGRATION_NAME}".toString() }
+
+// after the build.gradle of the project is evaluated, so that its own tasks are known
+afterEvaluate {
+	if (tasks.names.contains(INTEGRATION_TEST_TASK_NAME)) {
+		printInfo("> The project has its own task " + colorize(HIGHLITE_LEVEL, INTEGRATION_TEST_TASK_NAME) + ": integration tests are now supported by the task " + colorize(HIGHLITE_LEVEL, INTEGRATION_NAME) + " of the common-gradle-build, see ${srcIntegrationDirectory}/java.")
+	}
+
+	if (isIntegrationCalled && !srcIntegrationJavaDirectory.exists() && !tasks.names.contains(INTEGRATION_NAME)) {
+		if (srcIntegrationJavaDirectory.mkdirs()) {
+			printInfo("> Created directory " + colorize(HIGHLITE_LEVEL, "${srcIntegrationDirectory}/java") + ", add your integration tests there.")
+			tasks.register(INTEGRATION_NAME) {
+				group = 'verification'
+				description = 'Runs only the integration tests.' // there are none yet, the next build has the real task
+			}
+		} else {
+			printWarn("Could not create directory ${srcIntegrationDirectory}/java!")
+		}
+	}
+}
+
+if (srcIntegrationJavaDirectory.exists()) {
+
+	def integrationEnabled = ""
+	def integrationEnabledEnv = System.getenv(INTEGRATION_ENABLED_ENV)
+	if (integrationEnabledEnv != null) {
+		integrationEnabled = integrationEnabledEnv.trim()
+	}
+
+	sourceSets {
+		"${INTEGRATION_NAME}" {
+			java.srcDirs = ["${srcIntegrationDirectory}/java"]
+			resources.srcDirs = ["${srcIntegrationDirectory}/${resourceDirectoryName}"]
+
+			// the integration tests can use the main classes and the helper classes of the unit tests
+			compileClasspath += sourceSets.main.output + sourceSets.test.output
+			runtimeClasspath += sourceSets.main.output + sourceSets.test.output
+		}
+	}
+
+	configurations {
+		integrationImplementation.extendsFrom testImplementation
+		integrationRuntimeOnly.extendsFrom testRuntimeOnly
+	}
+
+	tasks.register(INTEGRATION_NAME, Test) {
+		group = 'verification'
+		description = 'Runs only the integration tests.'
+		testClassesDirs = sourceSets.named(INTEGRATION_NAME).get().output.classesDirs
+		classpath = sourceSets.named(INTEGRATION_NAME).get().runtimeClasspath
+		outputs.upToDateWhen { false }
+		mustRunAfter test
+
+		onlyIf {
+			if ("false".equalsIgnoreCase(integrationEnabled)) {
+				printInfo("> Integration tests are disabled by the environment variable " + colorize(HIGHLITE_LEVEL, INTEGRATION_ENABLED_ENV) + ".")
+				return false
+			}
+			return true
+		}
+
+		environment.remove("GRGIT_USER")
+		environment.remove("GRGIT_PASS")
+
+		// independent of the property useJUnit, which is false for quarkus
+		useJUnitPlatform()
+		reports.junitXml.outputLocation = new File("${junitIntegrationReportPath}".toString())
+
+		if (initTesting) {
+			systemProperty "file.encoding", "${fileEncoding}"
+			minHeapSize = "$testMinHeapSize"
+			maxHeapSize = "$testMaxHeapSize"
+
+			testLogging {
+				events("failed")
+				showStandardStreams = project.getProperty('showStandardStreams')
+				showStackTraces = true
+				exceptionFormat = TestExceptionFormat.FULL
+			}
+		}
+
+		if (testEnableDynamicAgentLoading) {
+			jvmArgs(['-XX:+EnableDynamicAgentLoading', '-Xshare:off'])
+		}
+
+		addTestListener([
+			beforeSuite: { desc -> },
+			beforeTest: { desc -> },
+			afterTest: { desc, result -> },
+			afterSuite: { desc, result ->
+				if (desc.parent == null) {
+					def failedLevel = HIGHLITE_LEVEL
+					if (result.failedTestCount > 0) {
+						failedLevel = ERROR_LEVEL
+					}
+
+					printInfo("> Integration tests: " + colorize(HIGHLITE_LEVEL, "${result.testCount}") + " executed, " + colorize(HIGHLITE_LEVEL, "${result.successfulTestCount}") + " successful, " + colorize(HIGHLITE_LEVEL, "${result.skippedTestCount}") + " skipped, " + colorize(failedLevel, "${result.failedTestCount} failed") + ".")
+				}
+			}
+		] as TestListener)
+	}
+
+
+	/***************************************************************************************
+	 * Test coverage: add the integration tests to the report of the unit tests (same folder)
+	 ***************************************************************************************/
+	tasks.register('jacocoIntegrationReport', JacocoReport) {
+		description = 'Generates the code coverage report of the unit tests and the integration tests which were run.'
+		mustRunAfter test, jacocoTestReport, INTEGRATION_NAME
+		sourceSets project.sourceSets.main
+
+		def integrationExecFile = layout.buildDirectory.file("jacoco/${INTEGRATION_NAME}.exec").get().asFile
+		executionData fileTree(layout.buildDirectory.dir('jacoco').get().asFile) {
+			include 'test.exec', "${INTEGRATION_NAME}.exec"
+		}
+		onlyIf {
+			integrationExecFile.exists()
+		}
+
+		reports {
+			xml.required = jacocoXMLReport
+			csv.required = jacocoCSVReport
+			html.required = jacocoHTMLReport
+			xml.outputLocation = file("${jacocoReportPath}/jacocoTestReport.xml")
+			html.outputLocation = file("${jacocoReportPath}")
+		}
+	}
+
+	tasks.named(INTEGRATION_NAME) {
+		finalizedBy 'jacocoIntegrationReport'
+	}
+
+
+	/***************************************************************************************
+	 * Build: always compile the integration tests, run them only if they are enabled
+	 ***************************************************************************************/
+	check.dependsOn "${INTEGRATION_NAME}Classes"
+	if ("true".equalsIgnoreCase(integrationEnabled)) {
+		check.dependsOn INTEGRATION_NAME
+	}
+}

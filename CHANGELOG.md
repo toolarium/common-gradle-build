@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-28
+### Added
+- integration task support
+- Projects with the directory `src/integration/java` have the task `integration`, which runs only the integration tests; the build compiles them and runs checkstyle on them. Without this directory nothing changes; `cb integration` creates it if it is missing.
+- `CB_INTEGRATION_ENABLED=true` runs the integration tests in every build, `false` never runs them.
+- The coverage report also contains the integration tests if they were run.
+- Projects with their own task `integrationTest` get a hint that the task `integration` is available.
+
 ## [1.7.8] - 2026-12-24
 ### Changed
 - Snapshot builds now remove a tracked `.checkstyle` from git; the file stays on disk. It is part of the default `disallowedCheckedInFiles`.

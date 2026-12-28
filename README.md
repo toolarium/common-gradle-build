@@ -223,6 +223,7 @@ sonarToken   = "your-token"
 
 - **Compilation:** Source/target auto-detected from current JDK, `-Xlint:unchecked`, `-parameters`, deprecation warnings enabled, optional fork with custom JDK
 - **Testing:** JUnit 5 by default (JUnit 4 auto-detected), configurable heap sizes, dynamic agent loading support for JDK 21+, JUnit XML reports, git credentials cleaned from test environment
+- **Integration tests:** Optional task `integration` for tests with external resources (see [example](#integration-tests))
 - **Javadoc:** Automatic Javadoc JAR generation
 - **Publication:** Maven publication with full POM metadata (developer, license, SCM), auto-detected Git remote URL, separate snapshot/release/staging repositories
 - **Signing:** GPG artifact signing for release builds (requires `signing.keyId`, `signing.password`, `signing.secretKeyRingFile` in `~/.gradle/gradle.properties`)
@@ -249,6 +250,30 @@ Then run:
 gradle build
 java -jar build/libs/my-library-1.0.0.jar
 ```
+
+#### Integration Tests
+
+Tests that need external resources, e.g. a database container or an external API, belong in `src/integration/java` (resources in `src/integration/resources`). The task `integration` exists only if this directory exists, for all Java project types. Projects without it are not affected. To start, call `cb integration`: it creates the missing directory.
+
+```groovy
+dependencies {
+    integrationImplementation 'org.testcontainers:junit-jupiter:1.21.4'
+    integrationRuntimeOnly 'org.postgresql:postgresql:42.7.13'
+}
+```
+
+The integration tests can use the main classes, and the classes and dependencies of the unit tests.
+
+| `CB_INTEGRATION_ENABLED` | `cb` | `cb integration` |
+|--------------------------|------|------------------|
+| *(not set)* | Compiles them and runs checkstyle, does not run them | Runs only the integration tests |
+| `true` | Runs them too, after the unit tests | Runs only the integration tests |
+| `false` | Compiles them and runs checkstyle, does not run them | Does not run them, prints a message |
+
+- `cb test` always runs only the unit tests.
+- The results are written to `build/reports/junit-integration`. If the integration tests were run, they are added to the coverage report in `build/reports/testcoverage`.
+- `project.hasProperty('integration')` is `true` in a project with this directory, because Gradle also finds tasks by this name. Remove an own `-Pintegration` switch before you move tests to `src/integration`.
+- An own task `integrationTest` keeps working; the build prints a hint that the task `integration` is available. Remove or rename an own task `integration` before you create `src/integration/java`, otherwise the build fails because the task exists twice.
 
 ### Container & Kubernetes
 
@@ -496,6 +521,7 @@ Framework defaults are defined in [`gradle/build-element/base/defaults.gradle`](
 | `GRGIT_USER` | Git username for release operations |
 | `GRGIT_PASS` | Git password/token for release operations |
 | `CB_DISABLE_GIT_CLEANUP` | Set to `true` to disable automatic cleanup of disallowed tracked files (see [Git Cleanup](#git-cleanup-of-disallowed-tracked-files)) |
+| `CB_INTEGRATION_ENABLED` | Set to `true` to run the integration tests in every build, `false` to never run them (see [Integration Tests](#integration-tests)) |
 | `CB_VULNERABILITY_SCANNER_ENABLED` | Set to `true`/`false` to enable or disable vulnerability scanning (overrides `vulnerabilityScannerEnabled` property) |
 | `CB_VULNERABILITY_SCANNER_ABORT` | Set to `false` to report vulnerability findings as warnings without failing the build (overrides `vulnerabilityScannerAbortEnabled` property) |
 
@@ -1100,7 +1126,7 @@ Example: `kubernetesQuarkusReadinessCheckPath`, `kubernetesNodeLivenessFailureTh
 Modular, composable Gradle script fragments in `gradle/build-element/`:
 
 - **base/** — core utilities: logging (`logger.gradle`), ANSI colors (`ansi-support.gradle`, `constants.gradle`), properties (`defaults.gradle`, `properties.gradle`), versioning (`version.gradle`), release (`release.gradle`), security (`security.gradle`), dependencies (`dependencies.gradle`, `dependency-check.gradle`, `dependencies-json.gradle`), vulnerability scanning (`vulnerability-scanner.gradle`), SonarQube (`sonar.gradle`), exec (`exec.gradle`), file operations (`file.gradle`, `propertyreplacement.gradle`), JSON (`json.gradle`), changelog (`changelog.gradle`), Kubernetes (`kubernetes.gradle`), container (`container.gradle`), enum configuration (`enumconfiguration.gradle`), webjar (`webjar.gradle`), init (`init.gradle`, `initialisation.gradle`), scripts (`scripts.gradle`)
-- **java/** — compilation (`java.gradle`, `javaversion.gradle`), testing (`test.gradle`), coverage (`testcoverage.gradle`), Javadoc (`javadoc.gradle`), Checkstyle (`checkstyle.gradle`), Eclipse (`eclipse.gradle`), repository (`repository.gradle`, `supported-repositories.gradle`), publication (`publication.gradle`), signing (`signing.gradle`)
+- **java/** — compilation (`java.gradle`, `javaversion.gradle`), testing (`test.gradle`), integration tests (`integration.gradle`), coverage (`testcoverage.gradle`), Javadoc (`javadoc.gradle`), Checkstyle (`checkstyle.gradle`), Eclipse (`eclipse.gradle`), repository (`repository.gradle`, `supported-repositories.gradle`), publication (`publication.gradle`), signing (`signing.gradle`)
 - **scm/** — Git integration (`git.gradle`) via grgit
 - **doc/** — AsciiDoctor (`asciidoctor-support.gradle`), enum configuration documentation (`enumconfiguration.gradle`)
 - **config/** — Configuration publication (`publication.gradle`)
