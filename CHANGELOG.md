@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-29
+### Added
+- Sonar also gets the integration tests and their results.
+- The blacklist check of the vulnerability scanner also covers the dependencies of the integration tests.
+- New Eclipse `.classpath` files contain the integration tests; delete an existing `.classpath` to create it again.
+### Fixed
+- The first build of a new `vuejs` or `react` project failed with "Invalid file", e.g. for `index.html` or `vite.config.js`.
+
 ## [1.8.0] - 2026-12-28
 ### Added
 - integration task support

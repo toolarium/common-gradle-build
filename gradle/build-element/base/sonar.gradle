@@ -72,7 +72,26 @@ if (!project.getProperty('IS_NEW') && project.hasProperty("sonarEnabled") && "tr
 			property "sonar.dependencyCheck.htmlReportPath", "${dependencyCheckReportHtmlFile}"
 			property "sonar.dependencyCheck.jsonReportPath", "${dependencyCheckReportFile}"
 			property "sonar.coverage.jacoco.xmlReportPaths", "${jacocoReportPath}/jacocoTestReport.xml"
-			property "sonar.junit.reportPaths", "${junitReportPath}"
+
+			def junitReportPaths = "${junitReportPath}".toString()
+			def integrationTestDirectories = [file("${srcIntegrationDirectory}/java"), file("${srcIntegrationDirectory}/${resourceDirectoryName}")].findAll { it.exists() }
+			if (file("${srcIntegrationDirectory}/java").exists()) {
+				junitReportPaths += ",${junitIntegrationReportPath}"
+
+				// the plugin only knows the unit tests: without the sources sonar can not assign the results
+				def testDirectories = []
+				def sonarTests = delegate.getProperties().get("sonar.tests")
+				if (sonarTests != null) {
+					testDirectories.addAll(sonarTests)
+				}
+				integrationTestDirectories.each { directory ->
+					if (!testDirectories.any { file(it) == directory }) {
+						testDirectories.add(directory)
+					}
+				}
+				property "sonar.tests", testDirectories
+			}
+			property "sonar.junit.reportPaths", junitReportPaths
 		}
 	}
 
@@ -107,6 +126,10 @@ if (!project.getProperty('IS_NEW') && project.hasProperty("sonarEnabled") && "tr
 		project.tasks["sonar"].mustRunAfter("build")
 	}
 	project.tasks["sonar"].mustRunAfter("build")
+
+	if (file("${srcIntegrationDirectory}/java").exists()) {
+		project.tasks["sonar"].mustRunAfter("integration", "jacocoIntegrationReport") // the results and the coverage must exist
+	}
 
 	if (project.tasks.findByName('release')) {
 		project.tasks["release"].dependsOn("sonar")

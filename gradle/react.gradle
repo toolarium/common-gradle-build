@@ -134,6 +134,7 @@ addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/tailwind.config.
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/prettier.config.js")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/.eslintrc.cjs")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/index.html")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/.oxlintrc.json")
 
 
 /***************************************************************************************

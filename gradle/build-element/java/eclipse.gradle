@@ -141,6 +141,8 @@ ext.createEclipseFiles = { overwrite = false ->
 					<< "</classpath>" << NELINE
 			}			
 		}
+
+		addIntegrationToEclipseClasspath(new File("${rootDirectory}", "${classpathFile}"))
 	}
 	
 	def projectFile = ".project"
@@ -233,4 +235,35 @@ ext.createEclipseFiles = { overwrite = false ->
 			}			
 		}
 	}
+}
+
+
+/***************************************************************************************
+ * Add the integration tests to the eclipse .classpath file, if the project has some.
+ * Eclipse reports an error for a source folder which does not exist, so they can not be part of the template.
+ ***************************************************************************************/
+ext.addIntegrationToEclipseClasspath = { eclipseClasspathFile ->
+	def integrationName = project.getProperty('srcIntegrationDirectoryName')
+	def integrationDirectory = project.getProperty('srcIntegrationDirectory')
+	if (!eclipseClasspathFile.exists() || !file("${integrationDirectory}/java").exists()) {
+		return
+	}
+
+	def content = eclipseClasspathFile.getText("UTF-8")
+	if (content.contains("path=\"${integrationDirectory}/java\"")) {
+		return // already part of the template of the organization
+	}
+
+	def entries = ""
+	["java", "${resourceDirectoryName}".toString()].findAll { file("${integrationDirectory}/${it}").exists() }.each { sourceName ->
+		entries += "	<classpathentry kind=\"src\" output=\"bin/${integrationName}\" path=\"${integrationDirectory}/${sourceName}\">" + NELINE \
+			+ "		<attributes>" + NELINE \
+			+ "			<attribute name=\"gradle_scope\" value=\"${integrationName}\"/>" + NELINE \
+			+ "			<attribute name=\"gradle_used_by_scope\" value=\"${integrationName}\"/>" + NELINE \
+			+ "			<attribute name=\"test\" value=\"true\"/>" + NELINE \
+			+ "		</attributes>" + NELINE \
+			+ "	</classpathentry>" + NELINE
+	}
+
+	eclipseClasspathFile.setText(content.replace("</classpath>", entries + "</classpath>"), "UTF-8")
 }

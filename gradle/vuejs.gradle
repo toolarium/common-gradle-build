@@ -47,6 +47,9 @@ apply from: "${commonGradleBuildElementPath}/nodejs.gradle"
 
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/babel.config.js")
 addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/vue.config.js")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/index.html")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/env.d.ts")
+addCommonGradlePropertyList("allowedMainFiles", "$rootDirectory/tsconfig.app.json")
 
 /***************************************************************************************
  * project validation
